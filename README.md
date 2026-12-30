@@ -23,8 +23,9 @@ disesuaikan untuk Samsung A16 (One UI) dan layar kecil.
   Taspen, kontak keluarga sekali ketuk, folder Sosmed dan Bank dan
   Keuangan, dock bawah bisa diganti. Profil general, anak, mahasiswa,
   dan pekerja punya 2 sampai 3 screen Beranda geser samping seperti
-  launcher umum (bawaan 2); profil orang tua pensiunan dan lansia
-  hanya 1 screen yang digulir ke bawah. Anak Ceria tiap screen
+  launcher umum (bawaan 3, bisa 2), tiap screen pas satu layar tanpa
+  gulir ke bawah; profil orang tua pensiunan dan lansia hanya 1 screen
+  yang digulir ke bawah. Anak Ceria tiap screen
   animasi karakter beda: matahari dan kelinci, roket dan bintang,
   ikan dan laut, dengan folder Belajar, Bermain, Cerita.
 - 12 gaya UI beda tata letak (Bento, Grid, Daftar Besar, Majalah, Neon

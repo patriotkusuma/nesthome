@@ -805,9 +805,10 @@ class MainActivity : Activity() {
         LinearLayout.LayoutParams(w, h, weight).apply { setMargins(dp(margin), dp(margin), dp(margin), dp(margin)) }
 
     private fun scroll(content: View): ScrollView = ScrollView(this).apply {
-        // Tiap screen Beranda tetap bisa digulir ke bawah bila isinya
-        // panjang; profil general berpindah screen dengan geser samping,
-        // profil orang tua hanya satu screen gulir ke bawah.
+        // Hanya profil orang tua (1 screen) dan sublayar yang memakai
+        // gulir vertikal. Screen samping general TIDAK dibungkus ini:
+        // isinya pas satu layar, supaya multi screen tidak kecampur
+        // scroll seperti laporan pengguna v0.8.2.
         // Isi TIDAK direntangkan setinggi layar (fillViewport mati):
         // rentangan itu membuat blok Beranda jatuh jauh ke bawah dengan
         // ruang kosong besar di tengah, dan kartu terakhir grid folder
@@ -2624,7 +2625,12 @@ class MainActivity : Activity() {
         private val minHeightDp: ((String) -> Int)? = null,
         // Pindah blok antar screen Beranda dari lencana Screen di mode edit.
         private val onPageCycle: ((String) -> Unit)? = null,
-        private val pageOf: ((String) -> Int)? = null
+        private val pageOf: ((String) -> Int)? = null,
+        // Screen samping general: grid tepat setinggi ruang yang tersedia,
+        // tanpa gulir vertikal. Baris dibagi proporsional supaya isi pas
+        // satu layar, tidak jatuh ke bawah dan tidak menyisakan ruang
+        // kosong besar. Profil orang tua tidak memakai ini.
+        private val fitHeight: Boolean = false
     ) : ViewGroup(this@MainActivity) {
         var editMode = false
             private set
@@ -2693,16 +2699,55 @@ class MainActivity : Activity() {
             return effective
         }
 
-        /** Posisi tiap urutan; blok mengalir rapat dari atas, jarak antar
-         *  baris tetap sebesar gap, tidak ada ruang kosong besar. */
-        private fun computeSlots(width: Int): List<Rect> {
+        /**
+         * Posisi tiap urutan; blok mengalir rapat dari atas, jarak antar
+         * baris tetap sebesar gap, tidak ada ruang kosong besar. Bila
+         * targetHeight diberikan (screen samping general), tinggi baris
+         * dibagi proporsional dari tinggi alaminya dan jumlahnya tepat
+         * targetHeight: isi pas satu layar, tidak perlu gulir vertikal,
+         * blok tidak jatuh dan sisa layar tidak kosong besar.
+         */
+        private fun computeSlots(width: Int,
+                                 targetHeight: Int? = null): List<Rect> {
             val colW = colWidth(width)
             val spans = order.map { spanOf(it) }
             val effective = effectiveSpans()
+            val rows = Logic.homeRows(spans, columns)
+            val natural = rows.map { rowIdx ->
+                rowIdx.maxOf { order[it].measuredHeight }.coerceAtLeast(1)
+            }
+            val rowHeights = if (targetHeight == null || rows.isEmpty()) {
+                natural
+            } else {
+                val available = (targetHeight - gap * (rows.size - 1))
+                    .coerceAtLeast(rows.size)
+                val total = natural.sum().coerceAtLeast(1)
+                val exact = natural.map {
+                    available.toDouble() * it / total
+                }
+                val heights = exact.map { it.toInt().coerceAtLeast(1) }
+                    .toMutableList()
+                var remainder = available - heights.sum()
+                val byFraction = exact.indices.sortedByDescending {
+                    exact[it] - exact[it].toInt()
+                }
+                var cursor = 0
+                while (remainder > 0 && byFraction.isNotEmpty()) {
+                    heights[byFraction[cursor % byFraction.size]]++
+                    remainder--; cursor++
+                }
+                while (remainder < 0) {
+                    val idx = heights.indices.maxByOrNull { heights[it] }
+                        ?: break
+                    if (heights[idx] <= 1) break
+                    heights[idx]--; remainder++
+                }
+                heights
+            }
             val result = arrayOfNulls<Rect>(order.size)
             var y = 0
-            Logic.homeRows(spans, columns).forEach { rowIdx ->
-                val rowH = rowIdx.maxOf { order[it].measuredHeight }
+            rows.forEachIndexed { rowNumber, rowIdx ->
+                val rowH = rowHeights[rowNumber]
                 var x = 0
                 rowIdx.forEach { idx ->
                     val span = effective[idx]
@@ -2730,13 +2775,31 @@ class MainActivity : Activity() {
                     MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(minH, MeasureSpec.EXACTLY))
             }
-            val rects = computeSlots(width)
-            val height = if (rects.isEmpty()) 0 else rects.maxOf { it.bottom }
-            setMeasuredDimension(width, height)
+            val fitTarget = if (fitHeight &&
+                MeasureSpec.getMode(hSpec) != MeasureSpec.UNSPECIFIED)
+                MeasureSpec.getSize(hSpec) else null
+            val rects = computeSlots(width, fitTarget)
+            if (fitTarget != null) {
+                // Ukur ulang tepat sebesar slot hasil pembagian, supaya
+                // kartu benar-benar mengisi screen-nya.
+                order.forEachIndexed { i, child ->
+                    child.measure(
+                        MeasureSpec.makeMeasureSpec(
+                            rects[i].width(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(
+                            rects[i].height(), MeasureSpec.EXACTLY))
+                }
+                setMeasuredDimension(width, fitTarget)
+            } else {
+                val height = if (rects.isEmpty()) 0
+                    else rects.maxOf { it.bottom }
+                setMeasuredDimension(width, height)
+            }
         }
 
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-            val rects = computeSlots(r - l)
+            val rects = computeSlots(r - l,
+                if (fitHeight) b - t else null)
             order.forEachIndexed { i, child ->
                 val rect = rects[i]; slots[child] = rect
                 // Kartu setengah sama tinggi dan sama lebar dengan
@@ -3093,7 +3156,8 @@ class MainActivity : Activity() {
      * edit dengan tombol Selesai. Tingginya sama supaya layar tidak melompat.
      */
     private fun folderEditBar(grid: ReorderGrid,
-                              onAdd: (() -> Unit)? = null): Pair<View, (Boolean) -> Unit> {
+                              onAdd: (() -> Unit)? = null,
+                              compact: Boolean = false): Pair<View, (Boolean) -> Unit> {
         val hint = text("Tekan lama untuk mengatur posisinya.",
             13f, muted).oneLine().apply { layoutParams = lp(0, -2, 1f) }
         val done = text("Selesai", 15f, Color.WHITE, true, true).oneLine().apply {
@@ -3112,7 +3176,8 @@ class MainActivity : Activity() {
             setOnClickListener { onAdd?.invoke() }
         }
         val bar = if (onAdd != null) row(hint, add, done).apply {
-            layoutParams = lp(-1, dp(46)).apply { topMargin = dp(4) }
+            layoutParams = lp(-1, dp(if (compact) 36 else 46))
+                .apply { topMargin = dp(if (compact) 2 else 4) }
         } else row(hint, done).apply {
             layoutParams = lp(-1, dp(44)).apply { topMargin = dp(4) }
         }
@@ -3569,13 +3634,26 @@ class MainActivity : Activity() {
         homePage = Logic.clampHomePage(homePage, homePageCount())
         val cal = Calendar.getInstance()
         val p = page()
+        // Pisah bersih (v0.8.3): general multi screen adalah halaman
+        // tetap pas satu layar tanpa gulir vertikal; orang tua satu
+        // screen gulir ke bawah. Kepala besar hanya di screen pertama,
+        // screen berikutnya judul ringkas supaya blok tidak terdorong
+        // jatuh dan isi tidak terasa seperti satu guliran panjang.
+        val multiScreen = homePageCount() > 1
+        val firstScreen = !multiScreen || homePage == 0
+        if (multiScreen) p.setPadding(dp(16),
+            statusBarHeight() + dp(8), dp(16), dp(86))
 
         // Kepala: sapaan, avatar bergerak, tombol Pengaturan mudah ditemukan
+        val avatarSize = if (multiScreen) 56 else 72
         val profileBox = FrameLayout(this)
-        profileBox.addView(avatarView(72, true))
+        profileBox.addView(avatarView(avatarSize, true))
         val dot = View(this).apply { background = circle(Color.parseColor("#22C55E")) }
-        profileBox.addView(dot, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.BOTTOM or Gravity.END))
-        profileBox.layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
+        profileBox.addView(dot, FrameLayout.LayoutParams(
+            dp(if (multiScreen) 13 else 16),
+            dp(if (multiScreen) 13 else 16), Gravity.BOTTOM or Gravity.END))
+        profileBox.layoutParams = LinearLayout.LayoutParams(
+            dp(avatarSize), dp(avatarSize))
         profileBox.isClickable = true
         profileBox.contentDescription = "Pengaturan"
         profileBox.setOnClickListener { gatePin { showSettings() } }
@@ -3583,14 +3661,25 @@ class MainActivity : Activity() {
             isClickable = true; contentDescription = "Pengaturan"
             setOnClickListener { gatePin { showSettings() } }
         }
-        val greetText = text(
-            "${Logic.greetingLang(cal.get(Calendar.HOUR_OF_DAY), lang)}, ${fatherName()}",
-            when (style.header) { 1 -> 29f; 2 -> 20f; 3 -> 26f; else -> 24f },
+        val screenTitle = when {
+            firstScreen ->
+                "${Logic.greetingLang(cal.get(Calendar.HOUR_OF_DAY), lang)}, ${fatherName()}"
+            prof.id == "anakceria" && homePage == 1 -> "Screen roket"
+            prof.id == "anakceria" -> "Screen ikan laut"
+            homePage == 1 -> "Folder dan aplikasi"
+            else -> "Alat dan keluarga"
+        }
+        val greetText = text(screenTitle,
+            if (multiScreen && !firstScreen) 24f
+            else when (style.header) { 1 -> 29f; 2 -> 20f; 3 -> 26f; else -> 24f },
             teal, true).apply { setPadding(0, dp(2), 0, 0) }
         val greet = col(
-            text(if (prof.salam) "Assalamu'alaikum," else t("hello"), 16f, muted),
+            text(if (!firstScreen) "Screen ${homePage + 1} dari ${homePageCount()}"
+                 else if (prof.salam) "Assalamu'alaikum," else t("hello"),
+                16f, muted),
             greetText,
-            text(if (style.id == "anak" || prof.id == "anakceria")
+            text(if (!firstScreen) "Geser samping untuk screen lain."
+                 else if (style.id == "anak" || prof.id == "anakceria")
                      t("learn_play")
                  else t("healthy"), 14f, muted)
                 .apply { setPadding(0, dp(3), 0, 0) }
@@ -3604,10 +3693,16 @@ class MainActivity : Activity() {
                     .apply { gravity = Gravity.CENTER_HORIZONTAL }
             },
             text("Geser bawah untuk notifikasi dan pengaturan cepat",
-                11f, muted, false, true).apply { setPadding(0, dp(5), 0, 0) }
+                11f, muted, false, true).apply {
+                setPadding(0, dp(5), 0, 0)
+                // Screen samping: pegangan ringkas saja, teksnya tidak
+                // diulang supaya blok pas satu layar.
+                if (multiScreen) visibility = View.GONE
+            }
         ).apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(10), 0, dp(4)); isClickable = true
+            setPadding(0, dp(if (multiScreen) 7 else 10), 0,
+                dp(if (multiScreen) 2 else 4)); isClickable = true
             contentDescription = t("quick_panel")
             setOnClickListener { showQuickPanel() }
             setOnTouchListener { _, event ->
@@ -3642,8 +3737,13 @@ class MainActivity : Activity() {
         // Anak Ceria: tiap screen animasi karakter beda — screen 1
         // matahari dan kelinci, screen 2 roket dan bintang, screen 3
         // ikan dan laut. Gerakan bisa dimatikan di Pengaturan.
-        if (prof.id == "anakceria" || style.id == "anak")
-            p.addView(kidsScene(homePage))
+        if (prof.id == "anakceria" || style.id == "anak") {
+            val scene = kidsScene(homePage)
+            if (multiScreen) scene.layoutParams =
+                LinearLayout.LayoutParams(-1, dp(112))
+                    .apply { topMargin = dp(6) }
+            p.addView(scene)
+        }
 
         // Jam besar + ilustrasi masjid garis emas
         val tz = Logic.zoneLabel(java.util.TimeZone.getDefault().rawOffset)
@@ -3665,16 +3765,22 @@ class MainActivity : Activity() {
             prof.id == "anakceria" -> mascotArt()
             else -> mosqueArt()
         }
-        p.addView(row(clock.apply { layoutParams = lp(0, -2, 1f) },
-            headerArt ?: View(this))
+        // Jam besar hanya screen pertama. Anak Ceria multi screen
+        // memakai adegan animasi sebagai kepala, jadi jam tidak
+        // ditumpuk di atasnya; jam sistem tetap terlihat di status bar.
+        val showClock = firstScreen &&
+            !(multiScreen && (prof.id == "anakceria" || style.id == "anak"))
+        if (showClock) p.addView(row(clock.apply {
+            layoutParams = lp(0, -2, 1f) }, headerArt ?: View(this))
             .apply { setPadding(0, dp(6), 0, 0) })
-        if (style.header == 1) p.addView(View(this).apply {
+        if (showClock && style.header == 1) p.addView(View(this).apply {
             background = rounded(ink, 2)
             layoutParams = lp(-1, dp(3)).apply { topMargin = dp(10) }
         })
 
-        // Pencarian satu tempat, langsung dari Beranda.
-        p.addView(row(iconBadge(R.drawable.ic_search, teal, 40),
+        // Pencarian satu tempat di screen pertama; screen berikutnya
+        // tetap bisa mencari dari navigasi melayang di bawah.
+        if (firstScreen) p.addView(row(iconBadge(R.drawable.ic_search, teal, 40),
             col(text(t("search"), 17f, ink, true),
                 text(t("search_all"), 12f, muted).oneLine()
                     .apply { setPadding(0, dp(2), 0, 0) })
@@ -3698,7 +3804,7 @@ class MainActivity : Activity() {
         })
         // Peringatan penyimpanan penuh dan ulang tahun dekat, bahasa awam.
         val storageText = storageWarningText()
-        if (storageText.isNotBlank()) {
+        if (firstScreen && storageText.isNotBlank()) {
             p.addView(cardBox().apply {
                 layoutParams = lp(-1, -2).apply { topMargin = dp(10) }
                 addView(row(iconBadge(R.drawable.ic_alert,
@@ -3713,7 +3819,7 @@ class MainActivity : Activity() {
             prefs.getString("birthdays", "") ?: "")
             .map { it to Logic.daysToBirthday(cal, it.day, it.month) }
             .filter { it.second <= 7 }.sortedBy { it.second }
-        if (dueBirthdays.isNotEmpty()) {
+        if (firstScreen && dueBirthdays.isNotEmpty()) {
             p.addView(cardBox().apply {
                 layoutParams = lp(-1, -2).apply { topMargin = dp(10) }
                 addView(row(iconBadge(R.drawable.ic_heart,
@@ -3729,8 +3835,8 @@ class MainActivity : Activity() {
                     }))
             })
         }
-        if (prefs.getBoolean("hemat_baterai", false) ||
-            prefs.getBoolean("hemat_data", false)) {
+        if (firstScreen && (prefs.getBoolean("hemat_baterai", false) ||
+            prefs.getBoolean("hemat_data", false))) {
             p.addView(text(
                 listOfNotNull(
                     if (prefs.getBoolean("hemat_baterai", false))
@@ -4561,7 +4667,10 @@ class MainActivity : Activity() {
                 else 0
             },
             onPageCycle = { id -> cycleBlockPage(id, homeLabel(id)) },
-            pageOf = { id -> blockPage(id) })
+            pageOf = { id -> blockPage(id) },
+            // General multi screen pas satu layar tanpa gulir vertikal;
+            // orang tua satu screen tetap mengalir dalam ScrollView.
+            fitHeight = multiScreen)
         val defaultHomeOrder = blocks.keys.toList()
         val savedHomeOrder = (prefs.getString("home_order_${prof.id}", "") ?: "")
             .split(",").filter { it.isNotBlank() }
@@ -4574,54 +4683,58 @@ class MainActivity : Activity() {
         pageIds.forEach { id ->
             blocks[id]?.let { homeGrid.addView(deletableBlock(id, homeLabel(id), it)) }
         }
+        val (homeBar, homeUpdate) = folderEditBar(homeGrid,
+            onAdd = { showHomeAdd() }, compact = multiScreen)
+        homeBarUpdate = homeUpdate
+        activeHomeGrid = homeGrid
+        p.addView(homeBar)
         if (pageIds.isEmpty()) {
             p.addView(cardBox().apply {
-                layoutParams = lp(-1, -2).apply { topMargin = dp(10) }
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = if (multiScreen) lp(-1, 0, 1f)
+                    .apply { topMargin = dp(8) }
+                else lp(-1, -2).apply { topMargin = dp(10) }
                 addView(text(
                     "Screen ${homePage + 1} masih kosong. Tekan lama blok " +
                     "di screen lain, lalu ketuk lencana Screen untuk " +
                     "memindahkannya ke sini, atau tambah blok baru.",
                     15f, muted).apply { setLineSpacing(0f, 1.25f) })
             })
+        } else {
+            // Multi screen: grid mengambil sisa tinggi layar persis.
+            // Orang tua: grid mengalir alami di dalam guliran.
+            p.addView(homeGrid.apply {
+                layoutParams = if (multiScreen) lp(-1, 0, 1f)
+                    .apply { topMargin = dp(2) }
+                else lp(-1, -2).apply { topMargin = dp(2) }
+            })
         }
-        if (homePageCount() > 1) {
-            val dots = row(*List(homePageCount()) { i ->
-                val active = i == homePage
-                text(if (active) "Screen ${i + 1}" else "${i + 1}",
-                    13f, if (active) Color.WHITE else ink, true, true).apply {
-                    background = rounded(if (active) teal else card, 16)
-                    setPadding(dp(12), dp(9), dp(12), dp(9))
-                    isClickable = true; isFocusable = true
-                    setOnClickListener { goHomePage(i) }
-                    contentDescription = "Screen Beranda ${i + 1} dari ${homePageCount()}"
-                }
-            }.toTypedArray()).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                layoutParams = lp(-1, -2).apply { topMargin = dp(12) }
-            }
-            // Titik screen simetris di tengah, geser layar juga bisa.
+        if (multiScreen) {
+            // Titik screen rapi di bawah blok, di atas navigasi
+            // melayang. Area ketuknya besar, titik aktif memanjang.
             val dotRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = lp(-1, dp(24)).apply { topMargin = dp(2) }
             }
             repeat(homePageCount()) { i ->
-                dotRow.addView(View(this).apply {
-                    background = circle(if (i == homePage) teal else muted)
-                    alpha = if (i == homePage) 1f else 0.35f
-                    layoutParams = LinearLayout.LayoutParams(
-                        dp(if (i == homePage) 22 else 9), dp(9)).apply {
-                        setMargins(dp(3), dp(7), dp(3), 0) }
-                })
+                val active = i == homePage
+                val dotBox = FrameLayout(this).apply {
+                    isClickable = true; isFocusable = true
+                    contentDescription =
+                        "Screen Beranda ${i + 1} dari ${homePageCount()}"
+                    setOnClickListener { goHomePage(i) }
+                }
+                dotBox.addView(View(this).apply {
+                    background = if (active) rounded(teal, 8) else circle(muted)
+                    alpha = if (active) 1f else 0.35f
+                }, FrameLayout.LayoutParams(
+                    dp(if (active) 24 else 9), dp(9), Gravity.CENTER))
+                dotRow.addView(dotBox,
+                    LinearLayout.LayoutParams(dp(38), dp(24)))
             }
-            p.addView(dots)
             p.addView(dotRow)
         }
-        val (homeBar, homeUpdate) = folderEditBar(homeGrid) { showHomeAdd() }
-        homeBarUpdate = homeUpdate
-        activeHomeGrid = homeGrid
-        p.addView(homeBar)
-        p.addView(homeGrid.apply {
-            layoutParams = lp(-1, -2).apply { topMargin = dp(2) } })
 
         // Perbarui jam/sapaan/tanggal/hitung mundur di tempat tiap menit,
         // tanpa membangun ulang layar (guliran dan mode edit tidak reset).
@@ -4640,7 +4753,7 @@ class MainActivity : Activity() {
                 tzText.text = " " + Logic.zoneLabel(
                     java.util.TimeZone.getDefault().rawOffset)
                 dateText.text = Logic.dateText(now).substringBeforeLast(" ")
-                greetText.text =
+                if (firstScreen) greetText.text =
                     "${Logic.greetingLang(now.get(Calendar.HOUR_OF_DAY), lang)}, ${fatherName()}"
                 val nx = Logic.nextPrayer(now)
                 val nowMin2 = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
@@ -4651,7 +4764,9 @@ class MainActivity : Activity() {
                     "${diff2 / 60} jam ${diff2 % 60} menit lagi" else "$diff2 menit lagi"
             }
         }
-        setContent(scroll(p))
+        // Pisah bersih: multi screen tanpa ScrollView vertikal,
+        // orang tua satu screen dengan guliran ke bawah.
+        setContent(if (multiScreen) p else scroll(p))
         if (returnHomeEdit) {
             returnHomeEdit = false
             homeGrid.post { runCatching { homeGrid.enterEdit() } }
@@ -4910,7 +5025,7 @@ class MainActivity : Activity() {
             val text = runCatching {
                 val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 8000; conn.readTimeout = 8000
-                conn.setRequestProperty("User-Agent", "NestHome/0.8.2")
+                conn.setRequestProperty("User-Agent", "NestHome/0.8.3")
                 conn.setRequestProperty("Accept", "application/json")
                 if (conn.responseCode !in 200..299) null
                 else conn.inputStream.bufferedReader(Charsets.UTF_8)
@@ -6890,7 +7005,8 @@ class MainActivity : Activity() {
                 settingColor("#0EA5A4"), "Gestur layar Beranda",
                 "Geser kiri atau kanan pindah screen Beranda, cubit dua " +
                 "jari masuk mode edit, ketuk tiga jari menyalakan atau " +
-                "mematikan senter. Gulir tegak dan ketuk biasa tetap jalan."))
+                "mematikan senter. Screen samping pas satu layar, " +
+                "tidak dicampur gulir ke bawah."))
             p.addView(settingToggle("Geser pindah screen",
                 "Geser kiri ke screen berikutnya, geser kanan kembali. " +
                 "Profil orang tua hanya satu screen.",
@@ -7193,8 +7309,9 @@ class MainActivity : Activity() {
                     "membingungkan orang tua."
                 else "Untuk profil ${prof.name}, Beranda punya 2 atau " +
                     "3 screen geser samping seperti launcher pada " +
-                    "umumnya, bawaan 2 screen. Tiap screen bloknya " +
-                    "sendiri, titik screen ada di bawah blok. Di mode " +
+                    "umumnya, bawaan 3 screen supaya isi tiap " +
+                    "screen pas satu layar. Pilihan 2 screen lebih " +
+                    "padat. Titik screen ada di bawah blok. Di mode " +
                     "edit, ketuk lencana Screen pada blok untuk " +
                     "memindahkannya ke screen berikutnya."))
             p.addView(gridRow(
@@ -7219,9 +7336,11 @@ class MainActivity : Activity() {
                 if (Logic.isParentHomeProfile(prof.id))
                     "Geser samping tidak dipakai di profil ini."
                 else "Screen pertama untuk widget utama dan aplikasi " +
-                    "depan, screen berikutnya untuk folder dan blok " +
-                    "tambahan. Blok yang sudah dipindah keluarga " +
-                    "tetap di screen pilihannya.",
+                    "depan, screen kedua untuk folder, screen ketiga " +
+                    "untuk widget tambahan, kontak, Semua aplikasi, " +
+                    "dock, dan Pengaturan. Tiap screen pas satu layar " +
+                    "tanpa gulir ke bawah. Blok yang sudah dipindah " +
+                    "keluarga tetap di screen pilihannya.",
                 14f, muted).apply {
                 setPadding(dp(4), dp(8), dp(4), 0)
                 setLineSpacing(0f, 1.25f)
@@ -8321,7 +8440,7 @@ class MainActivity : Activity() {
                 layoutParams = lp(-1, -2).apply { topMargin = dp(10) }
                 addView(row(iconBadge(R.drawable.ic_home, teal, 48),
                     col(text("NestHome", 18f, ink, true),
-                        text("Versi 0.8.2 — A home screen that feels like home", 14f, muted).apply { setPadding(0, dp(2), 0, 0) },
+                        text("Versi 0.8.3 — A home screen that feels like home", 14f, muted).apply { setPadding(0, dp(2), 0, 0) },
                         text("Dibuat untuk keluarga yang menyiapkan HP orang tua.",
                             14f, muted).apply {
                             setPadding(0, dp(3), 0, 0); setLineSpacing(0f, 1.2f)

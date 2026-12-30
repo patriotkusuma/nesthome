@@ -676,3 +676,36 @@ Orang tua hanya satu screen yang scroll ke bawah.
       matahari, Bermain di screen roket, Cerita di screen ikan laut
       (screen kedua bila hanya 2 screen), widget Cerita anak, Kontak
       keluarga, dan Pesan suara di screen pertama.
+
+
+## v0.8.3 — multi screen dipisah bersih dari scroll
+
+Pengguna menilai Beranda jadi jelek setelah screen samping dan
+menduga multi screen kecampur scroll (2026-12-30). Dugaan itu benar:
+screen samping v0.8.2 masih dibungkus ScrollView vertikal yang sama,
+kepala besar dan pencarian diulang di tiap screen, indikator screen
+berada sebelum blok, dan isi bawaan menumpuk di screen terakhir.
+
+- [x] Profil general 2 sampai 3 screen geser samping dipisah bersih:
+      tidak ada ScrollView vertikal, grid blok tepat setinggi sisa
+      layar dan baris dibagi proporsional, jadi tiap screen pas satu
+      layar, blok tidak jatuh, dan tidak ada ruang kosong besar.
+      Bawaan general 3 screen supaya isi seimbang; pilihan 2 screen
+      tetap ada dan tampil lebih padat.
+- [x] Kepala besar, jam, pencarian, dan peringatan hanya di screen
+      pertama. Screen berikutnya judul ringkas, bloknya sendiri, dan
+      titik screen rapi di bawah blok di atas navigasi melayang.
+      Isi bawaan dibagi: screen pertama widget utama dan aplikasi
+      depan, screen kedua folder dan Sering dipakai, screen ketiga
+      widget tambahan, kontak, Semua aplikasi, dock, Pengaturan.
+      Penempatan eksplisit keluarga tetap dihormati.
+- [x] Profil orang tua Pensiunan PNS dan Lansia Umum tetap hanya
+      1 screen scroll ke bawah, semua blok satu guliran, tanpa titik
+      screen.
+- [x] Anak Ceria tiap screen animasi beda tetap: matahari dan
+      kelinci, roket dan bintang, ikan dan laut, dengan default
+      folder Belajar, Bermain, Cerita dan widget lucu dibagi per
+      screen. Adegan diringkas di multi screen supaya blok pas.
+      Widget bawaan Anak Ceria diringkas jadi Cerita, Penghitung,
+      Senter, Kontak keluarga; Terakhir dipakai, Foto, dan Pesan
+      suara tetap bisa ditambah keluarga.

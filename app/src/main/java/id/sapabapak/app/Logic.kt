@@ -455,7 +455,7 @@ object Logic {
         "petani" -> listOf("cuaca", "kalender", "sering", "kontak")
         "pedagang" -> listOf("kalender", "sering", "catatan", "kontak")
         "guru", "mahasiswa", "anak" -> listOf("kalender", "pengingat", "sering", "catatan")
-        "anakceria" -> listOf("cerita", "hitung", "senter", "terakhir", "kontak", "foto", "suara")
+        "anakceria" -> listOf("cerita", "hitung", "senter", "kontak")
         "kantoran" -> listOf("kalender", "jamdunia", "sering", "pengingat")
         else -> listOf("kalender", "sering", "kontak")
     }
@@ -967,16 +967,19 @@ object Logic {
     // ---------- NestHome v0.8.0: screen, gestur, dock, obat, acara, cuaca ----------
     /**
      * Jumlah screen Beranda seperti launcher pada umumnya (klarifikasi
-     * pengguna v0.8.2): profil orang tua pensiunan/lansia hanya 1 screen
-     * yang digulir ke bawah; profil general, anak, mahasiswa, dan pekerja
-     * 2 sampai 3 screen geser samping, bawaan 2. Pilihan lama 1/4/5
+     * pengguna v0.8.2, dirapikan v0.8.3): profil orang tua
+     * pensiunan/lansia hanya 1 screen yang digulir ke bawah; profil
+     * general, anak, mahasiswa, dan pekerja 2 sampai 3 screen geser
+     * samping. Bawaan general 3 screen supaya isi tiap screen pas satu
+     * layar dan tidak menumpuk seperti guliran panjang; keluarga tetap
+     * bisa memilih 2 screen yang lebih padat. Pilihan lama 1/4/5
      * screen pada profil general dijepit ke 2..3 supaya blok tidak hilang.
      */
     fun isParentHomeProfile(profileId: String): Boolean =
         profileId == "pns" || profileId == "lansia"
     fun homeScreenCount(saved: Int?, profileId: String): Int =
         if (isParentHomeProfile(profileId)) 1
-        else (saved ?: 2).coerceIn(2, 3)
+        else (saved ?: 3).coerceIn(2, 3)
     fun clampHomePage(page: Int, count: Int): Int =
         page.coerceIn(0, count.coerceIn(1, 3) - 1)
     /** Geser kiri = screen berikutnya, geser kanan = sebelumnya. Mentok berhenti. */
@@ -985,37 +988,43 @@ object Logic {
     /** Penempatan eksplisit keluarga selalu dihormati, dijepit ke screen ada. */
     fun blockHomePage(saved: Int, count: Int): Int = clampHomePage(saved, count)
     /**
-     * Screen bawaan blok yang belum pernah dipindah keluarga: screen
-     * pertama untuk sapaan/widget utama/aplikasi depan, screen kedua
-     * untuk folder dan widget tambahan, screen ketiga (bila dipilih)
-     * untuk Semua aplikasi, dock, Pengaturan, dan blok tambahan.
-     * Dengan 2 screen kelompok terakhir ikut screen kedua.
+     * Screen bawaan blok yang belum pernah dipindah keluarga, dibagi
+     * seimbang supaya tiap screen pas satu layar (v0.8.3): screen
+     * pertama widget utama dan aplikasi depan, screen kedua folder dan
+     * Sering dipakai, screen ketiga widget tambahan, kontak, Semua
+     * aplikasi, dock, dan Pengaturan. Dengan 2 screen kelompok
+     * terakhir ikut screen kedua dan tampil lebih padat. Penempatan
+     * eksplisit keluarga tetap dihormati lewat blockHomePage.
      */
     fun defaultHomeScreen(blockId: String, count: Int,
                           profileId: String = ""): Int {
         val screens = count.coerceIn(1, 3)
         if (screens == 1) return 0
-        val secondaryWidgets = setOf(
-            "widget_catatan", "widget_pengingat", "widget_foto",
-            "widget_jamdunia", "widget_baterai", "widget_terakhir",
-            "widget_senter", "widget_kalkulator", "widget_hitung",
-            "widget_timer", "widget_musik", "widget_peta",
-            "widget_obat", "widget_acara")
+        val primaryWidgets = setOf(
+            "widget_kata", "widget_sholat", "widget_taspen",
+            "widget_kalender", "widget_cuaca", "widget_cerita")
+        val middleWidgets = setOf("widget_sering")
+        val kidsMiddleWidgets = setOf(
+            "widget_hitung", "widget_senter", "widget_terakhir",
+            "widget_foto")
         return when {
             // Anak Ceria: Belajar di screen matahari, Bermain di screen
             // roket, Cerita di screen terakhir ikan laut (atau screen
-            // kedua bila hanya 2 screen).
+            // kedua bila hanya 2 screen). Widget lucu dibagi mengikuti
+            // adegannya supaya tidak menumpuk di satu screen.
             profileId == "anakceria" && blockId == "folder_belajar" -> 0
             profileId == "anakceria" && blockId == "folder_bermain" -> 1
             profileId == "anakceria" && blockId == "folder_cerita" ->
                 screens - 1
-            blockId.startsWith("folder_") || blockId in secondaryWidgets -> 1
-            blockId == "semua" || blockId == "dock" ||
-                blockId == "pengaturan" || blockId == "sos" ||
-                blockId == "notifikasi" ||
-                blockId.startsWith("customapp_") ||
-                blockId.startsWith("contact_") -> screens - 1
-            else -> 0
+            profileId == "anakceria" && blockId in kidsMiddleWidgets -> 1
+            // Anak Ceria dibagi rata tiga screen: Kamera/Telepon dan
+            // Semua aplikasi di screen roket, supaya screen ikan tidak
+            // menumpuk kontak, folder, dock, dan Pengaturan sekaligus.
+            profileId == "anakceria" &&
+                blockId in setOf("app_Kamera", "app_Telepon", "semua") -> 1
+            blockId in primaryWidgets || blockId.startsWith("app_") -> 0
+            blockId.startsWith("folder_") || blockId in middleWidgets -> 1
+            else -> screens - 1
         }
     }
     /**
