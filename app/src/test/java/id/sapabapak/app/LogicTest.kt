@@ -264,6 +264,22 @@ fun main() {
     check(Logic.classifyGesture(0f, 0f, 0f, 3, 200) == "tiga-jari")
     check(Logic.classifyGesture(0f, 0f, 0f, 3, 900) == "")
     check(Logic.dockCount(2) == 3 && Logic.dockCount(9) == 5)
+    // v0.8.1 arah geser Beranda per profil.
+    check(Logic.swipeDirectionDefault("pns") == "bawah")
+    check(Logic.swipeDirectionDefault("lansia") == "bawah")
+    check(Logic.swipeDirectionDefault("muslim") == "bawah")
+    check(Logic.swipeDirectionDefault("anakceria") == "keduanya")
+    check(Logic.swipeDirectionDefault("mahasiswa") == "keduanya")
+    check(Logic.swipeDirectionDefault("kantoran") == "keduanya")
+    check(Logic.swipeDirection(null, "pns") == "bawah")
+    check(Logic.swipeDirection("samping", "pns") == "samping")
+    check(Logic.swipeDirection("ngaco", "anak") == "keduanya")
+    check(!Logic.swipeSideAllowed("bawah"))
+    check(Logic.swipeSideAllowed("samping") &&
+        Logic.swipeSideAllowed("keduanya"))
+    check(Logic.swipeVerticalLocked("samping") &&
+        !Logic.swipeVerticalLocked("keduanya") &&
+        !Logic.swipeVerticalLocked("bawah"))
     check(Logic.adaptiveIconIndex("com.whatsapp", false, 6) in 0..5)
     check(Logic.voiceBestMatch("buka WhatsApp",
         listOf("Gmail", "WhatsApp", "Kamera")) == 1)

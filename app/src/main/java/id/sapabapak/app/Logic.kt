@@ -688,7 +688,7 @@ object Logic {
         SettingsGroup("avatar","Avatar","50 gambar diri laki-laki, perempuan, anak, lansia, pekerjaan","avatar gambar diri laki perempuan anak remaja lansia pekerjaan foto profil"),
         SettingsGroup("ilustrasi","Ilustrasi Beranda","50 gambar di kanan jam: masjid, alam, keluarga, hewan, bunga","ilustrasi gambar kepala beranda jam masjid rumah sawah gunung pantai kota anak keluarga hewan bunga tanpa ilustrasi"),
         SettingsGroup("nama","Nama sapaan","Nama yang disapa di Beranda","nama sapaan pak bapak mbah bu ibu panggilan"),
-        SettingsGroup("tampilan","Tampilan","Gaya, wallpaper, ikon, tema dan huruf, gerakan","tampilan gaya ui style bento grid daftar majalah neon anak animasi gerakan wallpaper latar gambar gelap terang tema kontras huruf besar talkback resize ukuran widget ikon paket bentuk bulat squircle kotak ukuran ikon adaptif gestur geser cubit halaman satu tangan"),
+        SettingsGroup("tampilan","Tampilan","Gaya, wallpaper, ikon, tema dan huruf, gerakan","tampilan gaya ui style bento grid daftar majalah neon anak animasi gerakan wallpaper latar gambar gelap terang tema kontras huruf besar talkback resize ukuran widget ikon paket bentuk bulat squircle kotak ukuran ikon adaptif gestur geser cubit halaman satu tangan arah bawah samping keduanya"),
         SettingsGroup("aplikasi","Aplikasi dan folder","Folder, auto close recent, sembunyikan aplikasi, aplikasi ganda, layar utama","folder aplikasi tambah urutan drag launcher layar utama samsung internet terakhir dipakai recent auto close tutup otomatis jeda manual pengecualian sembunyi hide ganda kerja clone halaman beranda dock bawah gestur geser cubit suara"),
         SettingsGroup("keluarga","Keluarga dan kontak","Kontak, ulang tahun, tanggal penting, SOS","kontak keluarga telepon pesan whatsapp sos darurat nomor ulang tahun tanggal penting pengingat obat kesehatan acara kalender jadwal sekolah anak"),
         SettingsGroup("widget","Widget Beranda","Pilih, urutkan, dan atur ukuran widget","widget beranda resize ukuran setengah penuh pendek sedang tinggi seret drag sholat taspen kata kalender catatan pengingat terakhir senter kalkulator timer musik peta cerita anak cuaca bmkg obat acara sekolah"),
@@ -974,6 +974,29 @@ object Logic {
         clampHomePage(page + if (swipeLeft) 1 else -1, count)
     /** Blok yang belum diatur halamannya tetap di halaman pertama. */
     fun blockHomePage(saved: Int, count: Int): Int = clampHomePage(saved, count)
+    /**
+     * Arah geser Beranda per profil (v0.8.1): "bawah" satu guliran
+     * panjang semua blok, "samping" halaman geser kiri/kanan isi tetap,
+     * "keduanya" geser samping antar halaman dan gulir bawah dalam
+     * halaman. Bawaan orang tua/pensiunan/lansia hanya ke bawah supaya
+     * tidak bingung halaman tersembunyi; anak, mahasiswa, pekerja, dan
+     * sederhana keduanya. Keluarga bisa mengubah per profil di
+     * Pengaturan (di balik PIN keluarga).
+     */
+    val swipeDirections = listOf("bawah", "samping", "keduanya")
+    fun swipeDirectionDefault(profileId: String): String = when (profileId) {
+        "anak", "anakceria", "mahasiswa", "kantoran", "sederhana" ->
+            "keduanya"
+        else -> "bawah"
+    }
+    fun swipeDirection(saved: String?, profileId: String): String =
+        if (saved in swipeDirections) saved!!
+        else swipeDirectionDefault(profileId)
+    /** Geser samping pindah halaman hanya bila arahnya bukan ke bawah. */
+    fun swipeSideAllowed(direction: String): Boolean = direction != "bawah"
+    /** Gulir tegak Beranda dikunci hanya pada arah samping murni. */
+    fun swipeVerticalLocked(direction: String): Boolean =
+        direction == "samping"
     /**
      * Klasifikasi gestur layar Beranda dari gerakan sentuh (dp).
      * "geser-kiri"/"geser-kanan" pindah halaman, "cubit" masuk mode edit,

@@ -804,7 +804,19 @@ class MainActivity : Activity() {
     private fun lp(w: Int, h: Int, weight: Float = 0f, margin: Int = 0) =
         LinearLayout.LayoutParams(w, h, weight).apply { setMargins(dp(margin), dp(margin), dp(margin), dp(margin)) }
 
-    private fun scroll(content: View): ScrollView = ScrollView(this).apply {
+    private fun scroll(content: View): ScrollView = object : ScrollView(this) {
+        // Arah samping murni (v0.8.1): gulir tegak Beranda dikunci,
+        // ketuk, tekan lama drag and drop, dan pegangan panel geser
+        // bawah tetap menerima sentuhannya sendiri.
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+            if (screen == "home" && ::prefs.isInitialized &&
+                Logic.swipeVerticalLocked(homeDirection())) false
+            else super.onInterceptTouchEvent(ev)
+        override fun onTouchEvent(ev: MotionEvent): Boolean =
+            if (screen == "home" && ::prefs.isInitialized &&
+                Logic.swipeVerticalLocked(homeDirection())) false
+            else super.onTouchEvent(ev)
+    }.apply {
         // Isi TIDAK direntangkan setinggi layar (fillViewport mati):
         // rentangan itu membuat blok Beranda jatuh jauh ke bawah dengan
         // ruang kosong besar di tengah, dan kartu terakhir grid folder
@@ -3163,6 +3175,9 @@ class MainActivity : Activity() {
     // ---------- v0.8.0 halaman Beranda, gestur, dock ----------
     private fun homePageCount(): Int =
         Logic.homePageCount(prefs.getInt("home_pages_${prof.id}", 1))
+    /** Arah geser Beranda profil ini (v0.8.1), tersimpan per profil. */
+    private fun homeDirection(): String = Logic.swipeDirection(
+        prefs.getString("arah_geser_${prof.id}", null), prof.id)
     private fun blockPage(id: String): Int = Logic.blockHomePage(
         prefs.getInt("home_page_${prof.id}_$id", 0), homePageCount())
     private fun cycleBlockPage(id: String, label: String) {
@@ -3232,6 +3247,7 @@ class MainActivity : Activity() {
                     }
                     (gesture == "geser-kiri" || gesture == "geser-kanan") &&
                         prefs.getBoolean("gestur_geser_halaman", true) &&
+                        Logic.swipeSideAllowed(homeDirection()) &&
                         homePageCount() > 1 && !editing -> {
                         val target = Logic.swipeHomePage(homePage,
                             homePageCount(), gesture == "geser-kiri")
@@ -4302,7 +4318,10 @@ class MainActivity : Activity() {
         currentHomeOrder = Logic.homeOrder(defaultHomeOrder, savedHomeOrder)
             .filter { it in blocks }
         homePage = Logic.clampHomePage(homePage, homePageCount())
-        val pageIds = currentHomeOrder.filter { blockPage(it) == homePage }
+        // Arah ke bawah (orang tua): semua blok satu guliran panjang,
+        // tidak ada halaman tersembunyi. Samping/keduanya per halaman.
+        val pageIds = if (homeDirection() == "bawah") currentHomeOrder
+            else currentHomeOrder.filter { blockPage(it) == homePage }
         pageIds.forEach { id ->
             blocks[id]?.let { homeGrid.addView(deletableBlock(id, homeLabel(id), it)) }
         }
@@ -4316,7 +4335,7 @@ class MainActivity : Activity() {
                     15f, muted).apply { setLineSpacing(0f, 1.25f) })
             })
         }
-        if (homePageCount() > 1) {
+        if (homePageCount() > 1 && homeDirection() != "bawah") {
             val dots = row(*List(homePageCount()) { i ->
                 val active = i == homePage
                 text(if (active) "Halaman ${i + 1}" else "${i + 1}",
@@ -6608,6 +6627,37 @@ class MainActivity : Activity() {
                 R.drawable.ic_smile, settingColor("#C2487A")) {
                 showSettingsGroup("avatar", "")
             }.apply { layoutParams = lp(-1, -2).apply { topMargin = dp(10) } })
+            p.addView(sectionHeader(R.drawable.ic_touch,
+                settingColor("#0EA5A4"), "Arah geser Beranda",
+                "Untuk profil ${prof.name}. Orang tua cukup gulir ke " +
+                "bawah, semua blok terlihat. Anak dan yang muda bisa " +
+                "geser samping antar halaman. Jumlah halaman diatur di " +
+                "Aplikasi dan folder, Halaman Beranda."))
+            p.addView(gridRow(listOf(
+                Triple("bawah", "Ke bawah", R.drawable.ic_touch),
+                Triple("samping", "Ke samping", R.drawable.ic_grid),
+                Triple("keduanya", "Keduanya", R.drawable.ic_home)
+            ).map { (id, label, icon) ->
+                settingChoice(label, icon, settingColor("#0EA5A4"),
+                    homeDirection() == id) {
+                    prefs.edit().putString("arah_geser_${prof.id}", id)
+                        .apply()
+                    homePage = 0
+                    toast("Arah geser Beranda profil ${prof.name}: $label.")
+                    showSettingsGroup(group, settingsSub)
+                }
+            }).apply { setPadding(0, dp(8), 0, 0) })
+            p.addView(text(when (homeDirection()) {
+                "bawah" -> "Semua blok satu guliran panjang ke bawah, " +
+                    "tidak ada halaman tersembunyi."
+                "samping" -> "Geser kiri atau kanan pindah halaman, isi " +
+                    "halaman tetap. Cocok bila blok tiap halaman sedikit."
+                else -> "Geser samping antar halaman, dan gulir ke bawah " +
+                    "di dalam halaman."
+            }, 14f, muted).apply {
+                setPadding(dp(4), dp(8), dp(4), 0)
+                setLineSpacing(0f, 1.25f)
+            })
             p.addView(sectionHeader(R.drawable.ic_touch,
                 settingColor("#0EA5A4"), "Gestur layar Beranda",
                 "Geser kiri atau kanan pindah halaman Beranda, cubit dua " +

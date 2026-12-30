@@ -623,3 +623,13 @@ menunggu pengguna dan tidak bisa digantikan agent.
 - [x] Katalog widget 23 (Cuaca BMKG, Pengingat obat, Acara dan jadwal
       sekolah), kata kunci pencarian Pengaturan diperbarui, uji logika
       halaman/gestur/dock/ikon adaptif/suara/obat/acara/sekolah/BMKG.
+- [x] Arah geser Beranda per profil (v0.8.1): Pengaturan > Tampilan >
+      Gerakan dan animasi, pilihan Ke bawah, Ke samping, Keduanya
+      berikon, tersimpan per profil, diubah keluarga di balik PIN.
+      Bawaan Pensiunan PNS, Lansia, Muslim, Ibu, Petani, Pedagang,
+      Guru hanya ke bawah (semua blok satu guliran panjang, tidak ada
+      halaman tersembunyi); Anak, Anak Ceria, Mahasiswa, Pekerja
+      Kantoran, Sederhana keduanya (geser samping antar halaman dan
+      gulir bawah dalam halaman). Ke samping murni mengunci gulir
+      tegak Beranda. Gestur samping tidak bentrok drag and drop
+      (mode edit), gulir, panel geser bawah, dan mode anak terkunci.
