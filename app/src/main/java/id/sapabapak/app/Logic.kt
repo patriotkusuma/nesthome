@@ -688,8 +688,8 @@ object Logic {
         SettingsGroup("avatar","Avatar","50 gambar diri laki-laki, perempuan, anak, lansia, pekerjaan","avatar gambar diri laki perempuan anak remaja lansia pekerjaan foto profil"),
         SettingsGroup("ilustrasi","Ilustrasi Beranda","50 gambar di kanan jam: masjid, alam, keluarga, hewan, bunga","ilustrasi gambar kepala beranda jam masjid rumah sawah gunung pantai kota anak keluarga hewan bunga tanpa ilustrasi"),
         SettingsGroup("nama","Nama sapaan","Nama yang disapa di Beranda","nama sapaan pak bapak mbah bu ibu panggilan"),
-        SettingsGroup("tampilan","Tampilan","Gaya, wallpaper, ikon, tema dan huruf, gerakan","tampilan gaya ui style bento grid daftar majalah neon anak animasi gerakan wallpaper latar gambar gelap terang tema kontras huruf besar talkback resize ukuran widget ikon paket bentuk bulat squircle kotak ukuran ikon adaptif gestur geser cubit halaman satu tangan arah bawah samping keduanya"),
-        SettingsGroup("aplikasi","Aplikasi dan folder","Folder, auto close recent, sembunyikan aplikasi, aplikasi ganda, layar utama","folder aplikasi tambah urutan drag launcher layar utama samsung internet terakhir dipakai recent auto close tutup otomatis jeda manual pengecualian sembunyi hide ganda kerja clone halaman beranda dock bawah gestur geser cubit suara"),
+        SettingsGroup("tampilan","Tampilan","Gaya, wallpaper, ikon, tema dan huruf, gerakan","tampilan gaya ui style bento grid daftar majalah neon anak animasi gerakan wallpaper latar gambar gelap terang tema kontras huruf besar talkback resize ukuran widget ikon paket bentuk bulat squircle kotak ukuran ikon adaptif gestur geser cubit halaman screen satu tangan jumlah screen geser samping"),
+        SettingsGroup("aplikasi","Aplikasi dan folder","Folder, auto close recent, sembunyikan aplikasi, aplikasi ganda, layar utama","folder aplikasi tambah urutan drag launcher layar utama samsung internet terakhir dipakai recent auto close tutup otomatis jeda manual pengecualian sembunyi hide ganda kerja clone halaman screen beranda dock bawah gestur geser cubit suara"),
         SettingsGroup("keluarga","Keluarga dan kontak","Kontak, ulang tahun, tanggal penting, SOS","kontak keluarga telepon pesan whatsapp sos darurat nomor ulang tahun tanggal penting pengingat obat kesehatan acara kalender jadwal sekolah anak"),
         SettingsGroup("widget","Widget Beranda","Pilih, urutkan, dan atur ukuran widget","widget beranda resize ukuran setengah penuh pendek sedang tinggi seret drag sholat taspen kata kalender catatan pengingat terakhir senter kalkulator timer musik peta cerita anak cuaca bmkg obat acara sekolah"),
         SettingsGroup("keamanan","Keamanan dan perlindungan","Badge, kunci layar, hemat, suara, notifikasi, iklan","volume dering sentuh kunci notifikasi badge angka penipuan iklan ad block vpn pin anak terkunci batas waktu layar istirahat aplikasi sensitif bank dompet ketuk dua kali hemat baterai data penyimpanan penuh suara getar sapaan pagi"),
@@ -964,39 +964,60 @@ object Logic {
         else -> illustrations.getOrNull(index)?.first ?: "Garis emas bawaan"
     }
 
-    // ---------- NestHome v0.8.0: halaman, gestur, dock, obat, acara, cuaca ----------
-    /** Jumlah halaman Beranda 1..5, halaman aktif selalu di dalam rentang. */
-    fun homePageCount(saved: Int): Int = saved.coerceIn(1, 5)
+    // ---------- NestHome v0.8.0: screen, gestur, dock, obat, acara, cuaca ----------
+    /**
+     * Jumlah screen Beranda seperti launcher pada umumnya (klarifikasi
+     * pengguna v0.8.2): profil orang tua pensiunan/lansia hanya 1 screen
+     * yang digulir ke bawah; profil general, anak, mahasiswa, dan pekerja
+     * 2 sampai 3 screen geser samping, bawaan 2. Pilihan lama 1/4/5
+     * screen pada profil general dijepit ke 2..3 supaya blok tidak hilang.
+     */
+    fun isParentHomeProfile(profileId: String): Boolean =
+        profileId == "pns" || profileId == "lansia"
+    fun homeScreenCount(saved: Int?, profileId: String): Int =
+        if (isParentHomeProfile(profileId)) 1
+        else (saved ?: 2).coerceIn(2, 3)
     fun clampHomePage(page: Int, count: Int): Int =
-        page.coerceIn(0, homePageCount(count) - 1)
-    /** Geser kiri = halaman berikutnya, geser kanan = sebelumnya. Mentok berhenti. */
+        page.coerceIn(0, count.coerceIn(1, 3) - 1)
+    /** Geser kiri = screen berikutnya, geser kanan = sebelumnya. Mentok berhenti. */
     fun swipeHomePage(page: Int, count: Int, swipeLeft: Boolean): Int =
         clampHomePage(page + if (swipeLeft) 1 else -1, count)
-    /** Blok yang belum diatur halamannya tetap di halaman pertama. */
+    /** Penempatan eksplisit keluarga selalu dihormati, dijepit ke screen ada. */
     fun blockHomePage(saved: Int, count: Int): Int = clampHomePage(saved, count)
     /**
-     * Arah geser Beranda per profil (v0.8.1): "bawah" satu guliran
-     * panjang semua blok, "samping" halaman geser kiri/kanan isi tetap,
-     * "keduanya" geser samping antar halaman dan gulir bawah dalam
-     * halaman. Bawaan orang tua/pensiunan/lansia hanya ke bawah supaya
-     * tidak bingung halaman tersembunyi; anak, mahasiswa, pekerja, dan
-     * sederhana keduanya. Keluarga bisa mengubah per profil di
-     * Pengaturan (di balik PIN keluarga).
+     * Screen bawaan blok yang belum pernah dipindah keluarga: screen
+     * pertama untuk sapaan/widget utama/aplikasi depan, screen kedua
+     * untuk folder dan widget tambahan, screen ketiga (bila dipilih)
+     * untuk Semua aplikasi, dock, Pengaturan, dan blok tambahan.
+     * Dengan 2 screen kelompok terakhir ikut screen kedua.
      */
-    val swipeDirections = listOf("bawah", "samping", "keduanya")
-    fun swipeDirectionDefault(profileId: String): String = when (profileId) {
-        "anak", "anakceria", "mahasiswa", "kantoran", "sederhana" ->
-            "keduanya"
-        else -> "bawah"
+    fun defaultHomeScreen(blockId: String, count: Int,
+                          profileId: String = ""): Int {
+        val screens = count.coerceIn(1, 3)
+        if (screens == 1) return 0
+        val secondaryWidgets = setOf(
+            "widget_catatan", "widget_pengingat", "widget_foto",
+            "widget_jamdunia", "widget_baterai", "widget_terakhir",
+            "widget_senter", "widget_kalkulator", "widget_hitung",
+            "widget_timer", "widget_musik", "widget_peta",
+            "widget_obat", "widget_acara")
+        return when {
+            // Anak Ceria: Belajar di screen matahari, Bermain di screen
+            // roket, Cerita di screen terakhir ikan laut (atau screen
+            // kedua bila hanya 2 screen).
+            profileId == "anakceria" && blockId == "folder_belajar" -> 0
+            profileId == "anakceria" && blockId == "folder_bermain" -> 1
+            profileId == "anakceria" && blockId == "folder_cerita" ->
+                screens - 1
+            blockId.startsWith("folder_") || blockId in secondaryWidgets -> 1
+            blockId == "semua" || blockId == "dock" ||
+                blockId == "pengaturan" || blockId == "sos" ||
+                blockId == "notifikasi" ||
+                blockId.startsWith("customapp_") ||
+                blockId.startsWith("contact_") -> screens - 1
+            else -> 0
+        }
     }
-    fun swipeDirection(saved: String?, profileId: String): String =
-        if (saved in swipeDirections) saved!!
-        else swipeDirectionDefault(profileId)
-    /** Geser samping pindah halaman hanya bila arahnya bukan ke bawah. */
-    fun swipeSideAllowed(direction: String): Boolean = direction != "bawah"
-    /** Gulir tegak Beranda dikunci hanya pada arah samping murni. */
-    fun swipeVerticalLocked(direction: String): Boolean =
-        direction == "samping"
     /**
      * Klasifikasi gestur layar Beranda dari gerakan sentuh (dp).
      * "geser-kiri"/"geser-kanan" pindah halaman, "cubit" masuk mode edit,

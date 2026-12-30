@@ -253,7 +253,15 @@ fun main() {
     check(Logic.searchSettingsGroups("jeda").map { it.id } == listOf("aplikasi"))
 
     // v0.8.0 halaman Beranda, gestur, dock, ikon adaptif, suara.
-    check(Logic.homePageCount(0) == 1 && Logic.homePageCount(9) == 5)
+    check(Logic.homeScreenCount(null, "anakceria") == 2)
+    check(Logic.homeScreenCount(3, "mahasiswa") == 3)
+    check(Logic.homeScreenCount(1, "kantoran") == 2)
+    check(Logic.homeScreenCount(5, "anak") == 3)
+    check(Logic.homeScreenCount(null, "pns") == 1)
+    check(Logic.homeScreenCount(3, "lansia") == 1)
+    check(Logic.isParentHomeProfile("pns") &&
+        Logic.isParentHomeProfile("lansia") &&
+        !Logic.isParentHomeProfile("anakceria"))
     check(Logic.swipeHomePage(0, 3, true) == 1)
     check(Logic.swipeHomePage(2, 3, true) == 2)
     check(Logic.swipeHomePage(0, 3, false) == 0)
@@ -264,22 +272,22 @@ fun main() {
     check(Logic.classifyGesture(0f, 0f, 0f, 3, 200) == "tiga-jari")
     check(Logic.classifyGesture(0f, 0f, 0f, 3, 900) == "")
     check(Logic.dockCount(2) == 3 && Logic.dockCount(9) == 5)
-    // v0.8.1 arah geser Beranda per profil.
-    check(Logic.swipeDirectionDefault("pns") == "bawah")
-    check(Logic.swipeDirectionDefault("lansia") == "bawah")
-    check(Logic.swipeDirectionDefault("muslim") == "bawah")
-    check(Logic.swipeDirectionDefault("anakceria") == "keduanya")
-    check(Logic.swipeDirectionDefault("mahasiswa") == "keduanya")
-    check(Logic.swipeDirectionDefault("kantoran") == "keduanya")
-    check(Logic.swipeDirection(null, "pns") == "bawah")
-    check(Logic.swipeDirection("samping", "pns") == "samping")
-    check(Logic.swipeDirection("ngaco", "anak") == "keduanya")
-    check(!Logic.swipeSideAllowed("bawah"))
-    check(Logic.swipeSideAllowed("samping") &&
-        Logic.swipeSideAllowed("keduanya"))
-    check(Logic.swipeVerticalLocked("samping") &&
-        !Logic.swipeVerticalLocked("keduanya") &&
-        !Logic.swipeVerticalLocked("bawah"))
+    // v0.8.2 klarifikasi: general 2-3 screen geser samping seperti
+    // launcher umum, orang tua 1 screen scroll ke bawah.
+    check(Logic.defaultHomeScreen("widget_kalender", 2) == 0)
+    check(Logic.defaultHomeScreen("folder_sosmed", 2) == 1)
+    check(Logic.defaultHomeScreen("semua", 2) == 1)
+    check(Logic.defaultHomeScreen("semua", 3) == 2)
+    check(Logic.defaultHomeScreen("folder_sosmed", 1) == 0)
+    // Anak Ceria: Belajar screen matahari, Bermain screen roket,
+    // Cerita screen ikan laut.
+    check(Logic.defaultHomeScreen("folder_belajar", 3, "anakceria") == 0)
+    check(Logic.defaultHomeScreen("folder_bermain", 3, "anakceria") == 1)
+    check(Logic.defaultHomeScreen("folder_cerita", 3, "anakceria") == 2)
+    check(Logic.defaultHomeScreen("folder_cerita", 2, "anakceria") == 1)
+    check(Logic.defaultHomeScreen("widget_cerita", 3, "anakceria") == 0)
+    check(Logic.blockHomePage(9, 3) == 2)
+    check(Logic.blockHomePage(2, 1) == 0)
     check(Logic.adaptiveIconIndex("com.whatsapp", false, 6) in 0..5)
     check(Logic.voiceBestMatch("buka WhatsApp",
         listOf("Gmail", "WhatsApp", "Kamera")) == 1)

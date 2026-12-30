@@ -633,3 +633,46 @@ menunggu pengguna dan tidak bisa digantikan agent.
       gulir bawah dalam halaman). Ke samping murni mengunci gulir
       tegak Beranda. Gestur samping tidak bentrok drag and drop
       (mode edit), gulir, panel geser bawah, dan mode anak terkunci.
+
+
+## v0.8.2 — klarifikasi screen Beranda dan animasi anak per screen
+
+Pengguna mengklarifikasi maksud geser samping (2026-12-30): bukan
+pilihan arah Ke bawah/Ke samping/Keduanya seperti v0.8.1, melainkan
+2 screen lebih dan maksimal 3 screen seperti launcher pada umumnya.
+Orang tua hanya satu screen yang scroll ke bawah.
+
+- [x] Profil general, anak, mahasiswa, dan pekerja: Beranda 2 sampai
+      3 screen geser samping seperti launcher umum, bawaan 2 screen,
+      tiap screen bloknya sendiri, titik screen dan tombol Screen
+      simetris di bawah blok. Screen pertama widget utama dan aplikasi
+      depan; screen berikutnya folder, widget tambahan, Semua aplikasi,
+      dock, dan Pengaturan. Tiap screen tetap bisa digulir ke bawah
+      bila isinya panjang.
+- [x] Profil orang tua Pensiunan PNS dan Lansia Umum: hanya 1 screen
+      scroll ke bawah, semua blok satu guliran, tidak ada screen
+      samping dan tidak ada titik screen.
+- [x] Pengaturan jumlah screen per profil berikon di balik PIN
+      keluarga: Aplikasi dan folder > Jumlah screen Beranda. Profil
+      general memilih 2 atau 3 screen; profil orang tua tampil
+      1 screen dengan penjelasan bahasa awam. Pilihan arah geser
+      v0.8.1 dihapus supaya tidak membingungkan; Gerakan dan animasi
+      memberi jalan pintas ke pengaturan jumlah screen. Pilihan lama
+      1/4/5 screen dijepit ke 2..3 pada profil general dan ke 1 pada
+      profil orang tua, blok tidak hilang.
+- [x] Drag and drop antar screen tetap: tekan lama blok masuk mode
+      edit, lencana Screen memindahkan blok ke screen berikutnya,
+      urutan tiap screen tersimpan dan tidak membuang urutan screen
+      lain. Penempatan blok yang sudah dipilih keluarga dihormati;
+      blok yang belum pernah dipindah memakai screen bawaan.
+- [x] Profil Anak Ceria tiap screen animasi karakter beda hasil
+      vektor bergerak digambar sendiri tanpa emoji: screen 1 matahari
+      melompat dan kelinci, screen 2 roket meluncur dan bintang
+      berkelip, screen 3 ikan berenang dan laut bergelembung. Ketuk
+      adegan membuat karakternya melompat. Animasi mengikuti saklar
+      Gerakan avatar dan karakter anak, bisa dimatikan; animator
+      berhenti saat layar diganti.
+- [x] Default screen Anak Ceria lucu-lucu: folder Belajar di screen
+      matahari, Bermain di screen roket, Cerita di screen ikan laut
+      (screen kedua bila hanya 2 screen), widget Cerita anak, Kontak
+      keluarga, dan Pesan suara di screen pertama.

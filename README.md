@@ -21,7 +21,12 @@ disesuaikan untuk Samsung A16 (One UI) dan layar kecil.
 
 - Beranda menyapa: jam besar sinkron, tanggal, jadwal sholat dan pensiun
   Taspen, kontak keluarga sekali ketuk, folder Sosmed dan Bank dan
-  Keuangan, sampai lima halaman Beranda, dock bawah bisa diganti.
+  Keuangan, dock bawah bisa diganti. Profil general, anak, mahasiswa,
+  dan pekerja punya 2 sampai 3 screen Beranda geser samping seperti
+  launcher umum (bawaan 2); profil orang tua pensiunan dan lansia
+  hanya 1 screen yang digulir ke bawah. Anak Ceria tiap screen
+  animasi karakter beda: matahari dan kelinci, roket dan bintang,
+  ikan dan laut, dengan folder Belajar, Bermain, Cerita.
 - 12 gaya UI beda tata letak (Bento, Grid, Daftar Besar, Majalah, Neon
   Malam, Anak Ceria Animasi, Lansia Kontras, Kertas Hangat, dan lainnya),
   24 wallpaper terang + 24 gelap, 50 avatar multi gender, 50 ilustrasi
@@ -32,7 +37,7 @@ disesuaikan untuk Samsung A16 (One UI) dan layar kecil.
   pengingat obat opsional (mati bawaan).
 - Semua aplikasi buatan sendiri yang langsung tampil dari cache, pencarian
   satu tempat dan pencarian suara, angka notifikasi di ikon, panel geser
-  bawah, gestur halaman/cubit edit/ketuk tiga jari senter, mode satu tangan.
+  bawah, gestur screen/cubit edit/ketuk tiga jari senter, mode satu tangan.
 - Aman untuk keluarga: PIN keluarga, mode anak terkunci dengan batas waktu
   dan jam istirahat, kunci aplikasi bank, peringatan penipuan, blokir iklan
   peramban dan VPN lokal opsional, perlindungan volume dering, auto close
@@ -71,7 +76,10 @@ back to the stock launcher. Android 8+, tuned for the Samsung A16 and
 small screens.
 
 Highlights: 12 distinct UI styles, 48 wallpapers, 50 avatars, 23 resizable
-interactive widgets (including real BMKG weather), up to five home pages,
+interactive widgets (including real BMKG weather), 2 to 3 swipeable
+home screens for general, kids, student, and worker profiles (2 by
+default) while retired-parent and senior profiles keep one vertical
+scrolling screen, a different animated character scene per kids screen,
 gestures, voice search, notification badges, a family PIN, a locked kids
 mode with screen-time limits, sensitive-app locking, scam warnings, ad
 blocking, drag-and-drop everywhere, and five languages (Indonesian,

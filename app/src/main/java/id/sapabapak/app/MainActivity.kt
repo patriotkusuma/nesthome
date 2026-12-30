@@ -804,19 +804,10 @@ class MainActivity : Activity() {
     private fun lp(w: Int, h: Int, weight: Float = 0f, margin: Int = 0) =
         LinearLayout.LayoutParams(w, h, weight).apply { setMargins(dp(margin), dp(margin), dp(margin), dp(margin)) }
 
-    private fun scroll(content: View): ScrollView = object : ScrollView(this) {
-        // Arah samping murni (v0.8.1): gulir tegak Beranda dikunci,
-        // ketuk, tekan lama drag and drop, dan pegangan panel geser
-        // bawah tetap menerima sentuhannya sendiri.
-        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
-            if (screen == "home" && ::prefs.isInitialized &&
-                Logic.swipeVerticalLocked(homeDirection())) false
-            else super.onInterceptTouchEvent(ev)
-        override fun onTouchEvent(ev: MotionEvent): Boolean =
-            if (screen == "home" && ::prefs.isInitialized &&
-                Logic.swipeVerticalLocked(homeDirection())) false
-            else super.onTouchEvent(ev)
-    }.apply {
+    private fun scroll(content: View): ScrollView = ScrollView(this).apply {
+        // Tiap screen Beranda tetap bisa digulir ke bawah bila isinya
+        // panjang; profil general berpindah screen dengan geser samping,
+        // profil orang tua hanya satu screen gulir ke bawah.
         // Isi TIDAK direntangkan setinggi layar (fillViewport mati):
         // rentangan itu membuat blok Beranda jatuh jauh ke bawah dengan
         // ruang kosong besar di tengah, dan kartu terakhir grid folder
@@ -1882,7 +1873,7 @@ class MainActivity : Activity() {
      * adegan diam. Animator berhenti saat layar diganti (tidak bocor,
      * tidak force close di HP kecil).
      */
-    private fun kidsScene(): View {
+    private fun kidsScene(screenIndex: Int = 0): View {
         val animate = prefs.getBoolean("animasi", true)
         return object : View(this) {
             private var phase = 0f
@@ -1909,7 +1900,12 @@ class MainActivity : Activity() {
                 super.onDetachedFromWindow()
             }
             init {
-                contentDescription = "Matahari, kelinci, burung, dan kucing menyapa. Ketuk untuk melompat."
+                contentDescription = when (screenIndex) {
+                    1 -> "Roket dan bintang menyapa. Ketuk untuk melompat."
+                    2 -> "Ikan dan laut menyapa. Ketuk untuk melompat."
+                    else -> "Matahari, kelinci, burung, dan kucing " +
+                        "menyapa. Ketuk untuk melompat."
+                }
                 isClickable = true
                 setOnClickListener {
                     if (!animate) return@setOnClickListener
@@ -1944,11 +1940,253 @@ class MainActivity : Activity() {
                 c.drawRoundRect(RectF(x - s * 0.9f, y, x + s * 0.95f, y + s * 0.5f),
                     s * 0.25f, s * 0.25f, white)
             }
+            /** Screen 2 Anak Ceria: roket meluncur, bintang berkelip. */
+            private fun drawRocketScene(c: Canvas, w: Float, h: Float,
+                                        sin: Float, cos: Float) {
+                val clip = Path().apply {
+                    addRoundRect(RectF(0f, 0f, w, h), dp(30).toFloat(),
+                        dp(30).toFloat(), Path.Direction.CW)
+                }
+                c.save(); c.clipPath(clip)
+                c.drawRect(0f, 0f, w, h, paint("#1E1B4B"))
+                c.drawRect(0f, h * 0.55f, w, h, paint("#312E81"))
+                // Bintang berkelip di mana-mana.
+                listOf(0.06f to 0.14f, 0.18f to 0.42f, 0.30f to 0.10f,
+                    0.44f to 0.30f, 0.58f to 0.12f, 0.70f to 0.44f,
+                    0.82f to 0.16f, 0.93f to 0.38f, 0.12f to 0.72f,
+                    0.90f to 0.70f).forEachIndexed { i, (fx, fy) ->
+                    val tw = 0.6f + 0.4f * kotlin.math.sin(
+                        phase.toDouble() * 3 + i * 1.9).toFloat()
+                    star(c, w * fx, h * fy, dp(8).toFloat() * tw,
+                        if (i % 3 == 0) "#FDE68A" else "#FFFFFF")
+                }
+                // Bulan sabit tersenyum di kanan atas.
+                val moonX = w * 0.86f; val moonY = h * 0.24f
+                c.drawCircle(moonX, moonY, dp(24).toFloat(), paint("#FDE68A"))
+                c.drawCircle(moonX + dp(13), moonY - dp(7),
+                    dp(21).toFloat(), paint("#1E1B4B"))
+                c.drawCircle(moonX - dp(9), moonY - dp(3),
+                    dp(3).toFloat(), paint("#92400E"))
+                c.drawArc(RectF(moonX - dp(16), moonY - dp(4),
+                    moonX - dp(2), moonY + dp(10)), 20f, 130f, false,
+                    stroke("#92400E", dp(2).toFloat()))
+                // Planet cincin di kiri bawah.
+                val plX = w * 0.16f; val plY = h * 0.78f
+                c.drawCircle(plX, plY, dp(22).toFloat(), paint("#F472B6"))
+                c.drawCircle(plX - dp(7), plY - dp(6),
+                    dp(6).toFloat(), paint("#F9A8D4"))
+                c.drawOval(RectF(plX - dp(40), plY - dp(9),
+                    plX + dp(40), plY + dp(13)),
+                    stroke("#FBBF24", dp(5).toFloat()))
+                // Roket di tengah, bergoyang dan melompat saat diketuk.
+                val rx = w * 0.50f + sin * dp(8)
+                val ry = h * 0.52f + cos * dp(7) - jump * dp(30)
+                c.save(); c.rotate(sin * 7f, rx, ry)
+                // Api roket berkelip di bawah.
+                val flame = 1f + 0.35f * kotlin.math.sin(
+                    phase.toDouble() * 9).toFloat()
+                val fire = Path().apply {
+                    moveTo(rx - dp(13), ry + dp(42))
+                    quadTo(rx, ry + dp(42) + dp(38) * flame,
+                        rx + dp(13), ry + dp(42))
+                    close()
+                }
+                c.drawPath(fire, paint("#F97316"))
+                val fireIn = Path().apply {
+                    moveTo(rx - dp(7), ry + dp(42))
+                    quadTo(rx, ry + dp(42) + dp(24) * flame,
+                        rx + dp(7), ry + dp(42))
+                    close()
+                }
+                c.drawPath(fireIn, paint("#FDE68A"))
+                // Sirip roket.
+                listOf(-1, 1).forEach { side ->
+                    val fin = Path().apply {
+                        moveTo(rx + side * dp(17), ry + dp(12))
+                        quadTo(rx + side * dp(38), ry + dp(34),
+                            rx + side * dp(34), ry + dp(48))
+                        lineTo(rx + side * dp(15), ry + dp(44)); close()
+                    }
+                    c.drawPath(fin, paint("#EF4444"))
+                }
+                // Badan roket.
+                val body = Path().apply {
+                    moveTo(rx, ry - dp(58))
+                    quadTo(rx + dp(24), ry - dp(30), rx + dp(20), ry + dp(18))
+                    lineTo(rx + dp(16), ry + dp(44))
+                    lineTo(rx - dp(16), ry + dp(44))
+                    lineTo(rx - dp(20), ry + dp(18))
+                    quadTo(rx - dp(24), ry - dp(30), rx, ry - dp(58))
+                    close()
+                }
+                c.drawPath(body, paint("#FFFFFF"))
+                c.drawArc(RectF(rx - dp(20), ry - dp(58),
+                    rx + dp(20), ry - dp(18)), 180f, 180f, true,
+                    paint("#EF4444"))
+                // Jendela roket dengan wajah lucu.
+                c.drawCircle(rx, ry - dp(8), dp(14).toFloat(),
+                    paint("#BAE6FD"))
+                c.drawCircle(rx, ry - dp(8), dp(14).toFloat(),
+                    stroke("#0EA5A4", dp(4).toFloat()))
+                c.drawCircle(rx - dp(5), ry - dp(11),
+                    dp(3).toFloat(), paint("#27324D"))
+                c.drawCircle(rx + dp(5), ry - dp(11),
+                    dp(3).toFloat(), paint("#27324D"))
+                c.drawArc(RectF(rx - dp(6), ry - dp(11),
+                    rx + dp(6), ry), 20f, 140f, false,
+                    stroke("#27324D", dp(2).toFloat()))
+                c.drawCircle(rx - dp(9), ry - dp(4),
+                    dp(4).toFloat(), paint("#FF9E9E"))
+                c.drawCircle(rx + dp(9), ry - dp(4),
+                    dp(4).toFloat(), paint("#FF9E9E"))
+                c.restore()
+                // Awan kecil di bawah roket.
+                cloud(c, w * 0.34f + sin * dp(6), h * 0.90f,
+                    dp(20).toFloat())
+                cloud(c, w * 0.68f - sin * dp(6), h * 0.93f,
+                    dp(16).toFloat())
+                c.restore()
+                c.drawRoundRect(RectF(dp(1).toFloat(), dp(1).toFloat(),
+                    w - dp(1), h - dp(1)), dp(30).toFloat(), dp(30).toFloat(),
+                    stroke("#A5B4FC", dp(2).toFloat()))
+            }
+            /** Screen 3 Anak Ceria: ikan berenang, gelembung naik. */
+            private fun drawSeaScene(c: Canvas, w: Float, h: Float,
+                                     sin: Float, cos: Float) {
+                val clip = Path().apply {
+                    addRoundRect(RectF(0f, 0f, w, h), dp(30).toFloat(),
+                        dp(30).toFloat(), Path.Direction.CW)
+                }
+                c.save(); c.clipPath(clip)
+                c.drawRect(0f, 0f, w, h, paint("#7DD3FC"))
+                c.drawRect(0f, h * 0.45f, w, h, paint("#38BDF8"))
+                c.drawRect(0f, h * 0.75f, w, h, paint("#0284C7"))
+                // Sinar matahari menembus air.
+                listOf(0.18f, 0.42f, 0.66f, 0.88f).forEach { fx ->
+                    val ray = Path().apply {
+                        moveTo(w * fx, 0f); lineTo(w * fx + dp(16), 0f)
+                        lineTo(w * fx - dp(8), h * 0.62f)
+                        lineTo(w * fx - dp(26), h * 0.62f); close()
+                    }
+                    c.drawPath(ray, paint("#E0F2FE").apply { alpha = 90 })
+                }
+                // Ombak permukaan bergerak.
+                val wave = Path().apply {
+                    moveTo(0f, h * 0.10f)
+                    var x = 0f
+                    while (x < w) {
+                        quadTo(x + dp(18),
+                            h * 0.10f + sin * dp(5) - dp(7),
+                            x + dp(36), h * 0.10f)
+                        x += dp(36)
+                    }
+                    lineTo(w, 0f); lineTo(0f, 0f); close()
+                }
+                c.drawPath(wave, paint("#E0F2FE"))
+                // Gelembung naik berputar.
+                listOf(0.14f, 0.30f, 0.62f, 0.80f, 0.92f)
+                    .forEachIndexed { i, fx ->
+                    val rise = ((phase / (2 * Math.PI).toFloat()) +
+                        i * 0.23f) % 1f
+                    val by = h * (0.95f - rise * 0.75f)
+                    val bx = w * fx + kotlin.math.sin(
+                        phase.toDouble() * 3 + i).toFloat() * dp(6)
+                    c.drawCircle(bx, by, dp(5 + i % 3 * 2).toFloat(),
+                        stroke("#FFFFFF", dp(2).toFloat()))
+                }
+                // Ikan besar lucu berenang di tengah, ekor bergoyang.
+                val fishX = w * 0.48f + sin * dp(18)
+                val fishY = h * 0.50f + cos * dp(8) - jump * dp(26)
+                val tailWag = kotlin.math.sin(phase.toDouble() * 6).toFloat()
+                val tail = Path().apply {
+                    moveTo(fishX - dp(34), fishY)
+                    lineTo(fishX - dp(62), fishY - dp(24) + tailWag * dp(10))
+                    lineTo(fishX - dp(56), fishY)
+                    lineTo(fishX - dp(62), fishY + dp(24) + tailWag * dp(10))
+                    close()
+                }
+                c.drawPath(tail, paint("#F97316"))
+                c.drawOval(RectF(fishX - dp(42), fishY - dp(27),
+                    fishX + dp(44), fishY + dp(27)), paint("#FB923C"))
+                // Garis belang ikan.
+                listOf(-16, 2, 20).forEach { off ->
+                    c.drawArc(RectF(fishX + dp(off) - dp(12),
+                        fishY - dp(26), fishX + dp(off) + dp(12),
+                        fishY + dp(26)), -70f, 140f, false,
+                        stroke("#FFFFFF", dp(6).toFloat()))
+                }
+                // Sirip atas dan samping mengepak.
+                val finTop = Path().apply {
+                    moveTo(fishX - dp(8), fishY - dp(24))
+                    quadTo(fishX + dp(6), fishY - dp(44),
+                        fishX + dp(20), fishY - dp(22)); close()
+                }
+                c.drawPath(finTop, paint("#F97316"))
+                val finSide = Path().apply {
+                    moveTo(fishX + dp(2), fishY + dp(8))
+                    quadTo(fishX - dp(14),
+                        fishY + dp(26) + tailWag * dp(6),
+                        fishX + dp(16), fishY + dp(20)); close()
+                }
+                c.drawPath(finSide, paint("#EA580C"))
+                c.drawCircle(fishX + dp(28), fishY - dp(8),
+                    dp(6).toFloat(), paint("#FFFFFF"))
+                c.drawCircle(fishX + dp(30), fishY - dp(8),
+                    dp(3).toFloat(), paint("#27324D"))
+                c.drawArc(RectF(fishX + dp(26), fishY - dp(2),
+                    fishX + dp(42), fishY + dp(12)), 20f, 120f, false,
+                    stroke("#9A3412", dp(3).toFloat()))
+                c.drawCircle(fishX + dp(20), fishY + dp(4),
+                    dp(5).toFloat(), paint("#FF9E9E"))
+                // Ikan kecil teman berenang berlawanan.
+                val smX = w * 0.82f - sin * dp(14)
+                val smY = h * 0.28f + cos * dp(5)
+                val smTail = Path().apply {
+                    moveTo(smX + dp(18), smY)
+                    lineTo(smX + dp(34), smY - dp(13))
+                    lineTo(smX + dp(34), smY + dp(13)); close()
+                }
+                c.drawPath(smTail, paint("#0EA5A4"))
+                c.drawOval(RectF(smX - dp(24), smY - dp(15),
+                    smX + dp(22), smY + dp(15)), paint("#2DD4BF"))
+                c.drawCircle(smX - dp(13), smY - dp(4),
+                    dp(3).toFloat(), paint("#27324D"))
+                // Rumput laut bergoyang dan karang di dasar.
+                listOf(0.08f, 0.20f, 0.70f, 0.88f).forEachIndexed { i, fx ->
+                    val sway = sin * dp(8) * (if (i % 2 == 0) 1 else -1)
+                    val weed = Path().apply {
+                        moveTo(w * fx, h)
+                        quadTo(w * fx + sway, h * 0.82f,
+                            w * fx - sway, h * 0.68f)
+                    }
+                    c.drawPath(weed, stroke("#16A34A", dp(7).toFloat()))
+                }
+                listOf(0.34f, 0.56f).forEach { fx ->
+                    c.drawCircle(w * fx, h * 0.97f, dp(16).toFloat(),
+                        paint("#F472B6"))
+                    c.drawCircle(w * fx + dp(18), h * 0.99f,
+                        dp(12).toFloat(), paint("#FB7185"))
+                    c.drawCircle(w * fx - dp(16), h * 0.99f,
+                        dp(11).toFloat(), paint("#F9A8D4"))
+                }
+                // Bintang laut di dasar.
+                star(c, w * 0.46f, h * 0.92f, dp(13).toFloat(), "#FBBF24")
+                c.restore()
+                c.drawRoundRect(RectF(dp(1).toFloat(), dp(1).toFloat(),
+                    w - dp(1), h - dp(1)), dp(30).toFloat(), dp(30).toFloat(),
+                    stroke("#BAE6FD", dp(2).toFloat()))
+            }
             override fun onDraw(c: Canvas) {
                 val w = width.toFloat(); val h = height.toFloat()
                 if (w <= 0f || h <= 0f) return
                 val sin = kotlin.math.sin(phase.toDouble()).toFloat()
                 val cos = kotlin.math.cos(phase.toDouble()).toFloat()
+                if (screenIndex == 1) {
+                    drawRocketScene(c, w, h, sin, cos); return
+                }
+                if (screenIndex >= 2) {
+                    drawSeaScene(c, w, h, sin, cos); return
+                }
                 // Langit membulat senada kartu anak.
                 val clip = Path().apply {
                     addRoundRect(RectF(0f, 0f, w, h), dp(30).toFloat(),
@@ -2384,7 +2622,7 @@ class MainActivity : Activity() {
         private val onResize: ((String, Boolean, Int) -> Unit)? = null,
         private val sizeOf: ((String) -> Pair<Boolean, Int>?)? = null,
         private val minHeightDp: ((String) -> Int)? = null,
-        // Pindah blok antar halaman Beranda dari lencana Hal di mode edit.
+        // Pindah blok antar screen Beranda dari lencana Screen di mode edit.
         private val onPageCycle: ((String) -> Unit)? = null,
         private val pageOf: ((String) -> Int)? = null
     ) : ViewGroup(this@MainActivity) {
@@ -2540,7 +2778,7 @@ class MainActivity : Activity() {
                     if (onPageCycle != null)
                         child.findViewWithTag<TextView>("page-badge")?.apply {
                             val key = child.tag as? String ?: ""
-                            text = "Hal ${pageOf?.invoke(key)?.plus(1) ?: 1} ›"
+                            text = "Screen ${pageOf?.invoke(key)?.plus(1) ?: 1} ›"
                             visibility = View.VISIBLE
                         }
                     // Pegangan resize + label ukuran hanya untuk widget.
@@ -2938,7 +3176,7 @@ class MainActivity : Activity() {
                 setPadding(dp(8), dp(5), dp(8), dp(5))
                 elevation = dp(8).toFloat()
                 visibility = View.GONE
-                contentDescription = "Pindah $label ke halaman lain"
+                contentDescription = "Pindah $label ke screen lain"
             }, FrameLayout.LayoutParams(-2, -2,
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL)
                 .apply { setMargins(0, dp(4), 0, 0) })
@@ -3172,26 +3410,34 @@ class MainActivity : Activity() {
     }
 
 
-    // ---------- v0.8.0 halaman Beranda, gestur, dock ----------
-    private fun homePageCount(): Int =
-        Logic.homePageCount(prefs.getInt("home_pages_${prof.id}", 1))
-    /** Arah geser Beranda profil ini (v0.8.1), tersimpan per profil. */
-    private fun homeDirection(): String = Logic.swipeDirection(
-        prefs.getString("arah_geser_${prof.id}", null), prof.id)
-    private fun blockPage(id: String): Int = Logic.blockHomePage(
-        prefs.getInt("home_page_${prof.id}_$id", 0), homePageCount())
+    // ---------- v0.8.0 screen Beranda, gestur, dock ----------
+    /**
+     * Jumlah screen profil ini: orang tua pensiunan/lansia selalu 1
+     * screen scroll ke bawah; profil general 2 sampai 3 screen geser
+     * samping seperti launcher umum, bawaan 2 (klarifikasi v0.8.2).
+     */
+    private fun homePageCount(): Int = Logic.homeScreenCount(
+        if (prefs.contains("home_pages_${prof.id}"))
+            prefs.getInt("home_pages_${prof.id}", 2) else null, prof.id)
+    private fun blockPage(id: String): Int {
+        val count = homePageCount()
+        val key = "home_page_${prof.id}_$id"
+        return if (prefs.contains(key))
+            Logic.blockHomePage(prefs.getInt(key, 0), count)
+        else Logic.defaultHomeScreen(id, count, prof.id)
+    }
     private fun cycleBlockPage(id: String, label: String) {
         val count = homePageCount()
         if (count <= 1) {
-            toast("Baru satu halaman. Tambah halaman di Pengaturan, " +
-                "Aplikasi dan folder, Halaman Beranda.")
+            toast("Profil orang tua hanya satu screen yang digulir " +
+                "ke bawah, jadi blok tidak dipindah ke screen lain.")
             return
         }
         val next = (blockPage(id) + 1) % count
         prefs.edit().putInt("home_page_${prof.id}_$id", next).apply()
         homePage = next
         returnHomeEdit = true; restoreScrollOnce = true
-        toast("$label pindah ke halaman ${next + 1} dari $count.")
+        toast("$label pindah ke screen ${next + 1} dari $count.")
         showHome()
     }
     private fun goHomePage(page: Int) {
@@ -3247,7 +3493,6 @@ class MainActivity : Activity() {
                     }
                     (gesture == "geser-kiri" || gesture == "geser-kanan") &&
                         prefs.getBoolean("gestur_geser_halaman", true) &&
-                        Logic.swipeSideAllowed(homeDirection()) &&
                         homePageCount() > 1 && !editing -> {
                         val target = Logic.swipeHomePage(homePage,
                             homePageCount(), gesture == "geser-kiri")
@@ -3321,6 +3566,7 @@ class MainActivity : Activity() {
     private fun showHome() {
         if (kidRestNeeded()) { showKidRest(); return }
         screen = "home"; cardTintIndex = 0
+        homePage = Logic.clampHomePage(homePage, homePageCount())
         val cal = Calendar.getInstance()
         val p = page()
 
@@ -3393,8 +3639,11 @@ class MainActivity : Activity() {
             }
             false
         }
-        // Gaya Anak: adegan karakter beranimasi memenuhi lebar Beranda.
-        if (style.id == "anak") p.addView(kidsScene())
+        // Anak Ceria: tiap screen animasi karakter beda — screen 1
+        // matahari dan kelinci, screen 2 roket dan bintang, screen 3
+        // ikan dan laut. Gerakan bisa dimatikan di Pengaturan.
+        if (prof.id == "anakceria" || style.id == "anak")
+            p.addView(kidsScene(homePage))
 
         // Jam besar + ilustrasi masjid garis emas
         val tz = Logic.zoneLabel(java.util.TimeZone.getDefault().rawOffset)
@@ -3408,7 +3657,8 @@ class MainActivity : Activity() {
         val clock = col(row(clockText, tzText), dateText)
         val headerArt: View? = when {
             ilustrasiIndex() == -1 -> null // tanpa ilustrasi, pilihan keluarga
-            style.id == "anak" && ilustrasiIndex() == -2 -> null // adegan anak sudah di atas
+            (prof.id == "anakceria" || style.id == "anak") &&
+                ilustrasiIndex() == -2 -> null // adegan anak sudah di atas
             ilustrasiIndex() >= 0 -> ilustrasiView(ilustrasiIndex())
             style.header == 2 || style.header == 1 -> null // minimal/majalah bersih
             style.header == 4 -> iconBadge(R.drawable.ic_moon, gold, 84)
@@ -4278,7 +4528,7 @@ class MainActivity : Activity() {
         var homeBarUpdate: (Boolean) -> Unit = {}
         val homeGrid = ReorderGrid(if (style.layout == 1) 1 else 2, dp(style.gap),
             onOrder = { keys ->
-                // Hanya blok halaman aktif yang diseret; urutan halaman
+                // Hanya blok screen aktif yang diseret; urutan screen
                 // lain dipertahankan, tidak ikut terbuang.
                 val others = currentHomeOrder.filter {
                     blockPage(it) != homePage && it !in keys
@@ -4318,10 +4568,9 @@ class MainActivity : Activity() {
         currentHomeOrder = Logic.homeOrder(defaultHomeOrder, savedHomeOrder)
             .filter { it in blocks }
         homePage = Logic.clampHomePage(homePage, homePageCount())
-        // Arah ke bawah (orang tua): semua blok satu guliran panjang,
-        // tidak ada halaman tersembunyi. Samping/keduanya per halaman.
-        val pageIds = if (homeDirection() == "bawah") currentHomeOrder
-            else currentHomeOrder.filter { blockPage(it) == homePage }
+        // Orang tua: 1 screen semua blok satu guliran ke bawah.
+        // General: blok tiap screen sendiri, geser samping pindah screen.
+        val pageIds = currentHomeOrder.filter { blockPage(it) == homePage }
         pageIds.forEach { id ->
             blocks[id]?.let { homeGrid.addView(deletableBlock(id, homeLabel(id), it)) }
         }
@@ -4329,28 +4578,28 @@ class MainActivity : Activity() {
             p.addView(cardBox().apply {
                 layoutParams = lp(-1, -2).apply { topMargin = dp(10) }
                 addView(text(
-                    "Halaman ${homePage + 1} masih kosong. Tekan lama blok " +
-                    "di halaman lain, lalu ketuk lencana Hal untuk " +
+                    "Screen ${homePage + 1} masih kosong. Tekan lama blok " +
+                    "di screen lain, lalu ketuk lencana Screen untuk " +
                     "memindahkannya ke sini, atau tambah blok baru.",
                     15f, muted).apply { setLineSpacing(0f, 1.25f) })
             })
         }
-        if (homePageCount() > 1 && homeDirection() != "bawah") {
+        if (homePageCount() > 1) {
             val dots = row(*List(homePageCount()) { i ->
                 val active = i == homePage
-                text(if (active) "Halaman ${i + 1}" else "${i + 1}",
+                text(if (active) "Screen ${i + 1}" else "${i + 1}",
                     13f, if (active) Color.WHITE else ink, true, true).apply {
                     background = rounded(if (active) teal else card, 16)
                     setPadding(dp(12), dp(9), dp(12), dp(9))
                     isClickable = true; isFocusable = true
                     setOnClickListener { goHomePage(i) }
-                    contentDescription = "Halaman Beranda ${i + 1}"
+                    contentDescription = "Screen Beranda ${i + 1} dari ${homePageCount()}"
                 }
             }.toTypedArray()).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 layoutParams = lp(-1, -2).apply { topMargin = dp(12) }
             }
-            // Titik halaman simetris di tengah, geser layar juga bisa.
+            // Titik screen simetris di tengah, geser layar juga bisa.
             val dotRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -4661,7 +4910,7 @@ class MainActivity : Activity() {
             val text = runCatching {
                 val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 8000; conn.readTimeout = 8000
-                conn.setRequestProperty("User-Agent", "NestHome/0.8.0")
+                conn.setRequestProperty("User-Agent", "NestHome/0.8.2")
                 conn.setRequestProperty("Accept", "application/json")
                 if (conn.responseCode !in 200..299) null
                 else conn.inputStream.bufferedReader(Charsets.UTF_8)
@@ -6627,44 +6876,24 @@ class MainActivity : Activity() {
                 R.drawable.ic_smile, settingColor("#C2487A")) {
                 showSettingsGroup("avatar", "")
             }.apply { layoutParams = lp(-1, -2).apply { topMargin = dp(10) } })
-            p.addView(sectionHeader(R.drawable.ic_touch,
-                settingColor("#0EA5A4"), "Arah geser Beranda",
-                "Untuk profil ${prof.name}. Orang tua cukup gulir ke " +
-                "bawah, semua blok terlihat. Anak dan yang muda bisa " +
-                "geser samping antar halaman. Jumlah halaman diatur di " +
-                "Aplikasi dan folder, Halaman Beranda."))
-            p.addView(gridRow(listOf(
-                Triple("bawah", "Ke bawah", R.drawable.ic_touch),
-                Triple("samping", "Ke samping", R.drawable.ic_grid),
-                Triple("keduanya", "Keduanya", R.drawable.ic_home)
-            ).map { (id, label, icon) ->
-                settingChoice(label, icon, settingColor("#0EA5A4"),
-                    homeDirection() == id) {
-                    prefs.edit().putString("arah_geser_${prof.id}", id)
-                        .apply()
-                    homePage = 0
-                    toast("Arah geser Beranda profil ${prof.name}: $label.")
-                    showSettingsGroup(group, settingsSub)
-                }
-            }).apply { setPadding(0, dp(8), 0, 0) })
-            p.addView(text(when (homeDirection()) {
-                "bawah" -> "Semua blok satu guliran panjang ke bawah, " +
-                    "tidak ada halaman tersembunyi."
-                "samping" -> "Geser kiri atau kanan pindah halaman, isi " +
-                    "halaman tetap. Cocok bila blok tiap halaman sedikit."
-                else -> "Geser samping antar halaman, dan gulir ke bawah " +
-                    "di dalam halaman."
-            }, 14f, muted).apply {
-                setPadding(dp(4), dp(8), dp(4), 0)
-                setLineSpacing(0f, 1.25f)
-            })
+            p.addView(settingAction("Jumlah screen Beranda",
+                if (Logic.isParentHomeProfile(prof.id))
+                    "Profil ${prof.name} hanya 1 screen yang digulir " +
+                    "ke bawah, seperti kebutuhan orang tua."
+                else "Profil ${prof.name} sekarang ${homePageCount()} " +
+                    "screen geser samping seperti launcher umum. " +
+                    "Jumlahnya 2 atau 3 screen, diatur keluarga.",
+                R.drawable.ic_grid, settingColor("#0EA5A4")) {
+                showSettingsGroup("aplikasi")
+            }.apply { layoutParams = lp(-1, -2).apply { topMargin = dp(10) } })
             p.addView(sectionHeader(R.drawable.ic_touch,
                 settingColor("#0EA5A4"), "Gestur layar Beranda",
-                "Geser kiri atau kanan pindah halaman Beranda, cubit dua " +
+                "Geser kiri atau kanan pindah screen Beranda, cubit dua " +
                 "jari masuk mode edit, ketuk tiga jari menyalakan atau " +
                 "mematikan senter. Gulir tegak dan ketuk biasa tetap jalan."))
-            p.addView(settingToggle("Geser pindah halaman",
-                "Geser kiri ke halaman berikutnya, geser kanan kembali.",
+            p.addView(settingToggle("Geser pindah screen",
+                "Geser kiri ke screen berikutnya, geser kanan kembali. " +
+                "Profil orang tua hanya satu screen.",
                 "gestur_geser_halaman", true, group,
                 R.drawable.ic_touch, settingColor("#0EA5A4")))
             p.addView(settingToggle("Cubit untuk edit Beranda",
@@ -6943,8 +7172,12 @@ class MainActivity : Activity() {
             p.addView(settingAction("Kembalikan posisi Beranda",
                 "Urutan Beranda dan folder kembali seperti semula.",
                 R.drawable.ic_home, teal) {
-                prefs.edit().remove("home_order_${prof.id}")
-                    .remove("folder_pos_${prof.id}").remove("contact_order").apply()
+                val reset = prefs.edit().remove("home_order_${prof.id}")
+                    .remove("folder_pos_${prof.id}").remove("contact_order")
+                prefs.all.keys.filter {
+                    it.startsWith("home_page_${prof.id}_")
+                }.forEach { reset.remove(it) }
+                reset.apply()
                 toast("Posisi Beranda dikembalikan."); showSettingsGroup(group)
             }.apply { layoutParams = lp(-1, -2).apply { topMargin = dp(10) } })
             p.addView(settingAction("Internet dengan blokir iklan",
@@ -6952,21 +7185,47 @@ class MainActivity : Activity() {
                 R.drawable.ic_globe, settingColor("#2563A8")) { showBrowser() }
                 .apply { layoutParams = lp(-1, -2).apply { topMargin = dp(10) } })
             p.addView(sectionHeader(R.drawable.ic_grid,
-                settingColor("#2563A8"), "Halaman Beranda",
-                "Beranda bisa punya sampai lima halaman, tiap halaman " +
-                "widget dan foldernya sendiri. Geser kiri atau kanan " +
-                "untuk pindah, titik halaman di bawah blok. Di mode " +
-                "edit, ketuk lencana Hal pada blok untuk memindahkannya " +
-                "ke halaman berikutnya."))
-            p.addView(gridRow((1..5).map { count ->
-                settingChoice("$count halaman", R.drawable.ic_grid,
+                settingColor("#2563A8"), "Jumlah screen Beranda",
+                if (Logic.isParentHomeProfile(prof.id))
+                    "Untuk profil ${prof.name}, Beranda hanya 1 screen " +
+                    "yang digulir ke bawah. Semua blok terlihat dalam " +
+                    "satu guliran, tidak ada screen samping yang " +
+                    "membingungkan orang tua."
+                else "Untuk profil ${prof.name}, Beranda punya 2 atau " +
+                    "3 screen geser samping seperti launcher pada " +
+                    "umumnya, bawaan 2 screen. Tiap screen bloknya " +
+                    "sendiri, titik screen ada di bawah blok. Di mode " +
+                    "edit, ketuk lencana Screen pada blok untuk " +
+                    "memindahkannya ke screen berikutnya."))
+            p.addView(gridRow(
+                (if (Logic.isParentHomeProfile(prof.id)) listOf(1)
+                 else listOf(2, 3)).map { count ->
+                settingChoice("$count screen", R.drawable.ic_grid,
                     settingColor("#2563A8"), homePageCount() == count) {
-                    prefs.edit().putInt("home_pages_${prof.id}", count).apply()
-                    homePage = Logic.clampHomePage(homePage, count)
-                    toast("Beranda sekarang $count halaman.")
-                    showSettingsGroup(group)
+                    if (Logic.isParentHomeProfile(prof.id)) {
+                        toast("Profil orang tua hanya satu screen " +
+                            "scroll ke bawah.")
+                    } else {
+                        prefs.edit().putInt("home_pages_${prof.id}", count)
+                            .apply()
+                        homePage = Logic.clampHomePage(homePage, count)
+                        toast("Beranda profil ${prof.name} sekarang " +
+                            "$count screen geser samping.")
+                        showSettingsGroup(group)
+                    }
                 }
             }).apply { setPadding(0, dp(8), 0, 0) })
+            p.addView(text(
+                if (Logic.isParentHomeProfile(prof.id))
+                    "Geser samping tidak dipakai di profil ini."
+                else "Screen pertama untuk widget utama dan aplikasi " +
+                    "depan, screen berikutnya untuk folder dan blok " +
+                    "tambahan. Blok yang sudah dipindah keluarga " +
+                    "tetap di screen pilihannya.",
+                14f, muted).apply {
+                setPadding(dp(4), dp(8), dp(4), 0)
+                setLineSpacing(0f, 1.25f)
+            })
             p.addView(sectionHeader(R.drawable.ic_home, teal, "Dock bawah",
                 "Baris aplikasi di bawah Beranda. Aplikasi dan jumlahnya " +
                 "bisa diganti keluarga, 3 sampai 5 tombol."))
@@ -8062,7 +8321,7 @@ class MainActivity : Activity() {
                 layoutParams = lp(-1, -2).apply { topMargin = dp(10) }
                 addView(row(iconBadge(R.drawable.ic_home, teal, 48),
                     col(text("NestHome", 18f, ink, true),
-                        text("Versi 0.8.0 — A home screen that feels like home", 14f, muted).apply { setPadding(0, dp(2), 0, 0) },
+                        text("Versi 0.8.2 — A home screen that feels like home", 14f, muted).apply { setPadding(0, dp(2), 0, 0) },
                         text("Dibuat untuk keluarga yang menyiapkan HP orang tua.",
                             14f, muted).apply {
                             setPadding(0, dp(3), 0, 0); setLineSpacing(0f, 1.2f)
