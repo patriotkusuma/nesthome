@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NestHome — A home screen that feels like home</title>
+<meta name="description" content="NestHome adalah launcher pintasan Android untuk keluarga: orang tua pensiunan, lansia, anak, dan profil lain. Tombol besar, bahasa awam, tanpa iklan, tanpa akun.">
+<style>
+  :root { --teal:#0B4F4A; --teal2:#0F766E; --gold:#C98A1B; --cream:#FFF7E8; --ink:#173B35; --muted:#5B726C; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--cream); color:var(--ink); }
+  header { max-width:960px; margin:0 auto; padding:48px 20px 8px; text-align:center; }
+  header img { width:128px; height:128px; border-radius:28px; box-shadow:0 12px 32px rgba(11,79,74,.25); }
+  h1 { font-size:44px; margin:18px 0 4px; color:var(--teal); }
+  .tagline { font-size:19px; color:var(--muted); margin:0 0 8px; }
+  .lead { font-size:18px; line-height:1.55; max-width:680px; margin:14px auto 0; }
+  main { max-width:960px; margin:0 auto; padding:24px 20px 56px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .card { background:#fff; border:1px solid #EFE3CB; border-radius:22px; padding:20px; }
+  .card h2 { font-size:19px; margin:0 0 8px; color:var(--teal); }
+  .card p { margin:0; line-height:1.5; color:var(--muted); }
+  .download { text-align:center; margin:36px 0 8px; }
+  .download a { display:inline-block; background:var(--teal2); color:#fff; text-decoration:none;
+    font-size:19px; font-weight:700; padding:16px 34px; border-radius:999px; }
+  .note { text-align:center; color:var(--muted); font-size:14px; line-height:1.5; max-width:640px; margin:12px auto 0; }
+  footer { text-align:center; color:var(--muted); font-size:14px; padding:0 20px 40px; line-height:1.6; }
+</style>
+</head>
+<body>
+<header>
+  <img src="nesthome-icon.png" alt="Ikon NestHome: rumah krem di atas sarang emas, matahari di atas atap, latar hijau teal">
+  <h1>NestHome</h1>
+  <p class="tagline">A home screen that feels like home</p>
+  <p class="lead">Launcher pintasan Android untuk keluarga. Dibuat untuk orang tua
+  pensiunan PNS, dan profil lain: ibu rumah tangga, petani, pedagang, guru,
+  mahasiswa, anak sekolah, anak ceria, pekerja kantoran, lansia, dan muslim harian.
+  Tombol besar, bahasa awam, tanpa iklan, tanpa akun.</p>
+</header>
+<main>
+  <div class="grid">
+    <section class="card"><h2>Beranda yang menyapa</h2>
+      <p>Sapaan dan jam besar, jadwal sholat dan pensiun Taspen, kontak keluarga
+      sekali ketuk, folder Sosmed dan Bank, sampai lima halaman Beranda yang
+      bisa digeser, dan dock bawah yang bisa diganti keluarga.</p></section>
+    <section class="card"><h2>12 gaya, 48 wallpaper</h2>
+      <p>Bento, grid, daftar besar, majalah, neon malam, anak ceria beranimasi,
+      dan lainnya. 24 wallpaper terang dan 24 gelap, 50 avatar, 50 ilustrasi
+      kepala Beranda, ikon adaptif mengikuti wallpaper dan tema.</p></section>
+    <section class="card"><h2>23 widget interaktif</h2>
+      <p>Cuaca asli BMKG, pengingat obat opsional, acara keluarga dan jadwal
+      sekolah, kata hari ini, kalender, senter, kalkulator besar, timer masak,
+      foto dan pesan suara keluarga. Ukurannya bisa di-resize dengan seretan.</p></section>
+    <section class="card"><h2>Gestur dan suara</h2>
+      <p>Geser kiri-kanan pindah halaman, cubit masuk mode edit, ketuk tiga jari
+      untuk senter, mode satu tangan, dan pencarian suara: sebut nama
+      aplikasinya, langsung terbuka.</p></section>
+    <section class="card"><h2>Aman untuk keluarga</h2>
+      <p>PIN keluarga, mode anak terkunci, kunci aplikasi bank, angka notifikasi
+      di ikon, peringatan penipuan, blokir iklan, perlindungan volume dering,
+      dan auto close aplikasi recent dengan jeda.</p></section>
+    <section class="card"><h2>5 bahasa, cadangan mudah</h2>
+      <p>Bahasa Indonesia, English, 日本語, Español, dan العربية. Pengaturan
+      dicadangkan ke berkas atau Google Drive keluarga secara opsional,
+      tanpa login di NestHome. PIN tidak ikut dicadangkan.</p></section>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <section class="card"><h2>Profil untuk sekeluarga</h2>
+      <p>Pensiunan PNS, ibu rumah tangga, petani, pedagang, guru, mahasiswa,
+      anak sekolah, anak ceria, pekerja kantoran, lansia umum, muslim harian,
+      dan sederhana. Tiap profil punya sapaan, aplikasi depan, folder, dan gaya sendiri.</p></section>
+    <section class="card"><h2>Privasi di HP keluarga</h2>
+      <p>Tanpa akun, tanpa iklan, tanpa analitik. Kontak, catatan, foto, pesan suara,
+      dan pengaturan tersimpan di HP. Cuaca memakai data BMKG; cadangan Drive
+      hanya bila keluarga memilih berkasnya sendiri.</p></section>
+    <section class="card"><h2>Bahasa</h2>
+      <p>Bahasa Indonesia, English, 日本語, Español, dan العربية untuk layar utama,
+      navigasi, panduan, mode anak, dan kelompok Pengaturan.</p></section>
+  </div>
+  <div class="download">
+    <a href="https://github.com/patriotkusuma/nesthome/releases/latest">Unduh NestHome untuk Android</a>
+  </div>
+  <p class="note">NestHome hanya pintasan, tidak memaksa mengganti launcher bawaan.
+  Bisa dibuka sebagai aplikasi biasa, dan bisa dijadikan layar utama lewat
+  pengaturan Android bila keluarga mau. Android 8 ke atas.
+  Sumber data prakiraan cuaca: BMKG.</p>
+</main>
+<footer>
+  NestHome dibuat untuk keluarga yang menyiapkan HP orang tua.<br>
+  Gratis, tanpa iklan, tanpa akun. APK dari luar Play Store bisa memicu peringatan Play Protect; izin sensitif mati bawaan dan hanya menyala bila keluarga memilihnya.
+</footer>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Tanpa QUERY_ALL_PACKAGES: cukup lihat aplikasi yang bisa dibuka
+         dari layar utama, sesuai kebutuhan launcher pintasan. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lokasi kasar saja untuk SOS; lokasi tepat tidak diperlukan. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Terakhir dipakai: izin khusus yang hanya aktif bila keluarga
+         menyalakannya sendiri di pengaturan HP. Tanpa izin itu, daftar
+         hanya berisi aplikasi yang dibuka lewat NestHome. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Getar saat timer masak selesai. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Pesan suara keluarga: hanya saat keluarga menekan Rekam. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Pengingat ulang tahun keluarga; diminta saat keluarga menyalakannya. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Bangunkan layar sederhana NestHome bila keluarga menyalakannya. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Auto close recent: hanya meminta proses latar ditutup sejauh
+         Android mengizinkan, sesudah jeda pilihan keluarga. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <!-- Pasang lagi jadwal auto close sesudah HP menyala. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <application
+        android:label="NestHome"
+        android:icon="@drawable/ic_launcher"
+        android:theme="@style/AppTheme"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".BigNotificationListener"
+            android:label="Notifikasi besar NestHome"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".AdBlockVpnService"
+            android:label="Blokir iklan NestHome"
+            android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+            <receiver
+            android:name=".NestDeviceAdmin"
+            android:label="NestHome kunci layar"
+            android:description="@string/device_admin_desc"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".BirthdayReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".MedicineReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".AutoCloseReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".AutoCloseBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,8 @@
+build-manual/
+dist/
+*.apk
+*.idsig
+*.keystore
+*.jks
+*credentials*
+*.muse-github-snapshot-sync.json
