@@ -709,3 +709,27 @@ berada sebelum blok, dan isi bawaan menumpuk di screen terakhir.
       Widget bawaan Anak Ceria diringkas jadi Cerita, Penghitung,
       Senter, Kontak keluarga; Terakhir dipakai, Foto, dan Pesan
       suara tetap bisa ditambah keluarga.
+
+
+## v0.8.4 — animasi ganti screen mengikuti jari
+
+Pengguna menilai animasi pindah screen jelek dan meminta minimal 10
+setting animasi ganti screen (2026-12-30). Akar masalahnya screen lama
+hilang seketika saat ambang geser tercapai, tanpa mengikuti jari.
+
+- [x] 12 animasi ganti screen di Pengaturan > Tampilan > Gerakan dan
+      animasi, berikon dan tersimpan per profil: Geser halus, Memudar,
+      Zoom masuk, Zoom keluar, Putar kubus, Lipat halaman, Melambung,
+      Skala kartu, Parallax dalam, Putar miring, Gelombang, dan Tanpa
+      animasi. Ketuk pilihan langsung memutar pratinjau dua screen mini
+      memakai transform yang sama dengan Beranda asli.
+- [x] Geseran samping mengikuti jari sejak arah mendatar jelas; di ujung
+      screen geseran terasa berat seperti karet. Lepaskan jari: geseran
+      cukup jauh atau lemparan cepat menyelesaikan pindah screen, geseran
+      kecil kembali halus ke screen semula. Screen lama dan baru terlihat
+      bersama selama transisi (gambar screen lama sekali, transform saja
+      tiap frame) supaya tidak patah di HP kecil. Titik screen yang
+      diketuk memakai animasi yang sama.
+- [x] Profil orang tua Pensiunan PNS dan Lansia Umum tetap 1 screen
+      scroll ke bawah dan tidak terpengaruh. Saklar Gerakan avatar dan
+      karakter anak yang dimatikan juga mematikan animasi ganti screen.

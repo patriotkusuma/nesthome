@@ -27,7 +27,7 @@ sed 's|<manifest |<manifest package="id.sapabapak.app" |' \
   -I "$ANDROID_JAR" \
   --java "$WORK/gen" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 24 --version-name 0.8.3 \
+  --version-code 25 --version-name 0.8.4 \
   "$WORK/compiled-res.zip"
 
 echo "== Kotlin =="
@@ -53,8 +53,8 @@ CRED="$HOME/.toolchains/sapabapak-release-credentials.txt"
 source "$CRED"
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias sapabapak \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
-  --out dist/NestHome-v0.8.3-release.apk "$WORK/aligned.apk"
-"$BT/apksigner" verify --print-certs dist/NestHome-v0.8.3-release.apk | sed -n "1,3p"
-"$BT/aapt2" dump badging dist/NestHome-v0.8.3-release.apk | sed -n "1,5p"
-ls -l dist/NestHome-v0.8.3-release.apk
-sha256sum dist/NestHome-v0.8.3-release.apk
+  --out dist/NestHome-v0.8.4-release.apk "$WORK/aligned.apk"
+"$BT/apksigner" verify --print-certs dist/NestHome-v0.8.4-release.apk | sed -n "1,3p"
+"$BT/aapt2" dump badging dist/NestHome-v0.8.4-release.apk | sed -n "1,5p"
+ls -l dist/NestHome-v0.8.4-release.apk
+sha256sum dist/NestHome-v0.8.4-release.apk

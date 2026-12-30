@@ -45,6 +45,7 @@ import android.text.InputType
 import android.view.*
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.*
 import java.util.Calendar
@@ -104,6 +105,15 @@ class MainActivity : Activity() {
     private var gestureStartX = 0f; private var gestureStartY = 0f
     private var gestureStartAt = 0L; private var gesturePointers = 0
     private var gesturePinchStart = 0f; private var gestureConsumed = false
+    // v0.8.4 animasi ganti screen: isi Beranda mengikuti jari, lalu
+    // transisi selesai halus. currentContentView hanya isi layar,
+    // wallpaper dan navigasi melayang tetap tenang.
+    private var currentContentView: View? = null
+    private var pageDragActive = false
+    private var pageTransitionRunning = false
+    private var gestureLastX = 0f; private var gestureLastAt = 0L
+    private var gestureVelocityDp = 0f
+    private var pendingScreenAnimPreview = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var weatherFetching = false
 
@@ -374,6 +384,7 @@ class MainActivity : Activity() {
         restoreScrollOnce = false
         currentScrollKey = newKey
         currentScrollView = view as? ScrollView
+        currentContentView = view
         val root = FrameLayout(this).apply { setBackgroundColor(bg)
             layoutDirection = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR }
         // Wallpaper hanya di Beranda, di belakang isi, dengan lapisan
@@ -3505,22 +3516,235 @@ class MainActivity : Activity() {
         toast("$label pindah ke screen ${next + 1} dari $count.")
         showHome()
     }
-    private fun goHomePage(page: Int) {
-        val target = Logic.clampHomePage(page, homePageCount())
-        if (target == homePage) return
-        homePage = target
-        restoreScrollOnce = false
-        showHome()
+    /** Animasi ganti screen pilihan profil ini (v0.8.4). */
+    private fun screenAnimation(): Logic.ScreenAnimation =
+        Logic.screenAnimation(prefs.getString(
+            "screen_anim_${prof.id}", "geser"))
+    private fun resetScreenTransform(view: View) {
+        view.animate().cancel()
+        view.translationX = 0f; view.translationY = 0f
+        view.scaleX = 1f; view.scaleY = 1f
+        view.rotation = 0f; view.rotationY = 0f; view.alpha = 1f
+        view.pivotX = view.width / 2f; view.pivotY = view.height / 2f
     }
     /**
-     * Gestur layar Beranda: geser kiri/kanan pindah halaman, cubit dua
-     * jari masuk mode edit, ketuk tiga jari senter. Tiap gestur bisa
-     * dimatikan di Pengaturan. Gulir tegak dan ketuk biasa tidak
-     * diganggu: gestur hanya diambil alih sesudah gerakannya jelas.
+     * Bentuk satu screen pada kemajuan transisi. signed -1..1 adalah
+     * perpindahan relatif lebar layar: screen lama mengikuti tanda
+     * jari, screen baru masuk dari sisi berlawanan. Hanya transform
+     * yang diubah, jadi ringan di HP kecil dan tidak mengukur ulang
+     * tata letak tiap frame.
+     */
+    private fun applyScreenTransform(view: View, styleId: String,
+                                     signed: Float) {
+        val w = if (view.width > 0) view.width.toFloat()
+            else resources.displayMetrics.widthPixels.toFloat()
+        val a = kotlin.math.abs(signed).coerceIn(0f, 1f)
+        view.cameraDistance = dp(1400).toFloat()
+        view.pivotX = w / 2f
+        view.pivotY = if (view.height > 0) view.height / 2f
+            else resources.displayMetrics.heightPixels / 2f
+        view.translationX = 0f; view.translationY = 0f
+        view.scaleX = 1f; view.scaleY = 1f
+        view.rotation = 0f; view.rotationY = 0f; view.alpha = 1f
+        when (styleId) {
+            "tanpa" -> Unit
+            "memudar" -> {
+                view.translationX = signed * w * 0.18f
+                view.alpha = 1f - a * 0.88f
+            }
+            "zoom-masuk" -> {
+                view.translationX = signed * w * 0.55f
+                val scale = 1f - a * 0.18f
+                view.scaleX = scale; view.scaleY = scale
+                view.alpha = 1f - a * 0.45f
+            }
+            "zoom-keluar" -> {
+                view.translationX = signed * w * 0.55f
+                val scale = 1f + a * 0.16f
+                view.scaleX = scale; view.scaleY = scale
+                view.alpha = 1f - a * 0.55f
+            }
+            "kubus" -> {
+                view.pivotX = if (signed > 0f) 0f else w
+                view.translationX = signed * w * 0.82f
+                view.rotationY = -signed * 55f
+                val scale = 1f - a * 0.04f
+                view.scaleX = scale; view.scaleY = scale
+                view.alpha = 1f - a * 0.25f
+            }
+            "lipat" -> {
+                view.pivotX = if (signed > 0f) 0f else w
+                view.translationX = signed * w * 0.45f
+                view.rotationY = -signed * 72f
+                view.scaleX = 1f - a * 0.22f
+                view.alpha = 1f - a * 0.35f
+            }
+            "melambung" -> {
+                view.translationX = signed * w
+                view.translationY =
+                    -kotlin.math.sin(a * Math.PI).toFloat() * dp(28)
+                view.rotation = signed * 3f
+                view.alpha = 1f - a * 0.12f
+            }
+            "skala" -> {
+                view.translationX = signed * w * 0.72f
+                val scale = 1f - a * 0.28f
+                view.scaleX = scale; view.scaleY = scale
+                view.alpha = 1f - a * 0.4f
+            }
+            "parallax" -> {
+                view.translationX = signed * w * 0.48f
+                val scale = 1f - a * 0.08f
+                view.scaleX = scale; view.scaleY = scale
+                view.alpha = 1f - a * 0.35f
+            }
+            "miring" -> {
+                view.pivotY = if (view.height > 0) view.height.toFloat()
+                    else resources.displayMetrics.heightPixels.toFloat()
+                view.translationX = signed * w * 0.86f
+                view.translationY = a * dp(36)
+                view.rotation = signed * 7f
+                view.alpha = 1f - a * 0.2f
+            }
+            "gelombang" -> {
+                view.translationX = signed * w * 0.9f
+                view.translationY =
+                    kotlin.math.sin(signed * Math.PI).toFloat() * dp(26)
+                view.rotation =
+                    kotlin.math.sin(signed * Math.PI).toFloat() * 4f
+                val scale = 1f - a * 0.06f
+                view.scaleX = scale; view.scaleY = scale
+                view.alpha = 1f - a * 0.15f
+            }
+            else -> { // geser halus
+                view.translationX = signed * w
+                view.alpha = 1f - a * 0.12f
+            }
+        }
+    }
+    /**
+     * Selesaikan pindah screen dengan dua screen terlihat bersama:
+     * screen lama ditangkap sebagai gambar sekali, screen baru dibangun
+     * di bawahnya, lalu keduanya dianimasikan berlawanan sampai pas.
+     * Tanpa ini screen lama hilang seketika dan animasinya terasa jelek.
+     */
+    private fun animateHomePage(target: Int, direction: Float,
+                                startProgress: Float) {
+        val style = screenAnimation()
+        if (style.id == "tanpa" || !prefs.getBoolean("animasi", true) ||
+            homePageCount() <= 1) {
+            homePage = target; restoreScrollOnce = false; showHome(); return
+        }
+        val oldView = currentContentView
+        val bitmap = if (oldView != null && oldView.width > 0 &&
+            oldView.height > 0) runCatching {
+            Bitmap.createBitmap(oldView.width, oldView.height,
+                Bitmap.Config.ARGB_8888).also { bmp ->
+                oldView.draw(Canvas(bmp))
+            }
+        }.getOrNull() else null
+        val oldParams = oldView?.layoutParams as? FrameLayout.LayoutParams
+        homePage = target; restoreScrollOnce = false; showHome()
+        val newView = currentContentView ?: return
+        val root = rootLayout
+        var overlay: ImageView? = null
+        if (bitmap != null && root != null) {
+            overlay = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.FIT_XY
+                contentDescription = null
+            }
+            val params = FrameLayout.LayoutParams(-1, -1).apply {
+                if (oldParams != null) setMargins(oldParams.leftMargin,
+                    oldParams.topMargin, oldParams.rightMargin,
+                    oldParams.bottomMargin)
+            }
+            val index = root.indexOfChild(newView)
+            root.addView(overlay, if (index >= 0) index + 1 else root.childCount,
+                params)
+        }
+        val start = startProgress.coerceIn(0f, 0.92f)
+        fun frame(progress: Float) {
+            overlay?.let {
+                applyScreenTransform(it, style.id, direction * progress)
+            }
+            applyScreenTransform(newView, style.id,
+                -direction * (1f - progress))
+        }
+        frame(start)
+        pageTransitionRunning = true
+        ValueAnimator.ofFloat(start, 1f).apply {
+            duration = (150 + (1f - start) * 190).toLong()
+            interpolator = if (style.id == "melambung")
+                OvershootInterpolator(0.9f) else DecelerateInterpolator(1.6f)
+            addUpdateListener { frame(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    overlay?.let { root?.removeView(it) }
+                    bitmap?.recycle()
+                    if (currentContentView === newView)
+                        resetScreenTransform(newView)
+                    pageTransitionRunning = false
+                }
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    overlay?.let { root?.removeView(it) }
+                    bitmap?.recycle()
+                    if (currentContentView === newView)
+                        resetScreenTransform(newView)
+                    pageTransitionRunning = false
+                }
+            })
+            start()
+        }
+    }
+    private fun animateHomePageBack(dxDp: Float) {
+        val view = currentContentView ?: return
+        val style = screenAnimation()
+        if (style.id == "tanpa" || !prefs.getBoolean("animasi", true)) {
+            resetScreenTransform(view); return
+        }
+        val widthDp = resources.displayMetrics.widthPixels /
+            resources.displayMetrics.density
+        val start = Logic.screenDragProgress(dxDp, widthDp)
+        pageTransitionRunning = true
+        ValueAnimator.ofFloat(start, 0f).apply {
+            duration = 190
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener {
+                if (currentContentView === view)
+                    applyScreenTransform(view, style.id,
+                        it.animatedValue as Float)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (currentContentView === view) resetScreenTransform(view)
+                    pageTransitionRunning = false
+                }
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    if (currentContentView === view) resetScreenTransform(view)
+                    pageTransitionRunning = false
+                }
+            })
+            start()
+        }
+    }
+    private fun goHomePage(page: Int) {
+        val target = Logic.clampHomePage(page, homePageCount())
+        if (target == homePage || pageTransitionRunning) return
+        animateHomePage(target, if (target > homePage) -1f else 1f, 0f)
+    }
+    /**
+     * Gestur layar Beranda: geser kiri/kanan pindah screen mengikuti
+     * jari lalu selesai halus, cubit dua jari masuk mode edit, ketuk
+     * tiga jari senter. Tiap gestur bisa dimatikan di Pengaturan.
+     * Ketuk biasa tidak diganggu: geseran hanya diambil alih sesudah
+     * arah mendatarnya jelas, dan anak sentuh menerima pembatalan.
+     * Profil orang tua 1 screen tidak terpengaruh sama sekali.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (!::prefs.isInitialized || screen != "home" || dialogOpen)
             return super.dispatchTouchEvent(ev)
+        if (pageTransitionRunning) return true
         val density = resources.displayMetrics.density
         fun pinchDistance(): Float {
             if (ev.pointerCount < 2) return 0f
@@ -3531,49 +3755,98 @@ class MainActivity : Activity() {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 gestureStartX = ev.x; gestureStartY = ev.y
+                gestureLastX = ev.x
                 gestureStartAt = android.os.SystemClock.uptimeMillis()
+                gestureLastAt = gestureStartAt
+                gestureVelocityDp = 0f
                 gesturePointers = 1; gesturePinchStart = 0f
-                gestureConsumed = false
+                gestureConsumed = false; pageDragActive = false
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 gesturePointers = maxOf(gesturePointers, ev.pointerCount)
                 if (ev.pointerCount == 2) gesturePinchStart = pinchDistance()
+                if (pageDragActive) {
+                    pageDragActive = false; gestureConsumed = true
+                    animateHomePageBack((gestureLastX - gestureStartX) / density)
+                    return true
+                }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (gestureConsumed) return true
-                val duration = android.os.SystemClock.uptimeMillis() - gestureStartAt
+                val now = android.os.SystemClock.uptimeMillis()
+                val duration = now - gestureStartAt
                 val dx = (ev.x - gestureStartX) / density
                 val dy = (ev.y - gestureStartY) / density
+                val dt = now - gestureLastAt
+                if (dt > 0 && ev.pointerCount == 1) {
+                    val instant = ((ev.x - gestureLastX) / density) /
+                        (dt / 1000f)
+                    gestureVelocityDp = gestureVelocityDp * 0.65f +
+                        instant * 0.35f
+                }
+                gestureLastX = ev.x; gestureLastAt = now
                 val pinchShrink = if (gesturePinchStart > 0f)
                     gesturePinchStart - pinchDistance() else 0f
                 val gesture = Logic.classifyGesture(dx, dy, pinchShrink,
                     ev.pointerCount, duration)
-                val editing = activeFolderGrid?.editMode == true
-                when {
-                    gesture == "cubit" &&
-                        prefs.getBoolean("gestur_cubit_edit", true) && !editing -> {
-                        gestureConsumed = true
-                        runCatching { activeHomeGrid?.enterEdit() }
-                        return true
+                val editing = activeFolderGrid?.editMode == true ||
+                    activeHomeGrid?.editMode == true
+                if (gesture == "cubit" &&
+                    prefs.getBoolean("gestur_cubit_edit", true) && !editing) {
+                    gestureConsumed = true
+                    runCatching { activeHomeGrid?.enterEdit() }
+                    return true
+                }
+                val canSwipe = prefs.getBoolean("gestur_geser_halaman", true) &&
+                    homePageCount() > 1 && !editing
+                if (!pageDragActive && canSwipe && ev.pointerCount == 1 &&
+                    kotlin.math.abs(dx) >= 16f &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.35f) {
+                    pageDragActive = true
+                    // Batalkan tekanan anak sentuh supaya tombol/blok
+                    // tidak ikut tertekan atau masuk tekan lama.
+                    val cancel = MotionEvent.obtain(ev).apply {
+                        action = MotionEvent.ACTION_CANCEL
                     }
-                    (gesture == "geser-kiri" || gesture == "geser-kanan") &&
-                        prefs.getBoolean("gestur_geser_halaman", true) &&
-                        homePageCount() > 1 && !editing -> {
-                        val target = Logic.swipeHomePage(homePage,
-                            homePageCount(), gesture == "geser-kiri")
-                        if (target != homePage) {
-                            gestureConsumed = true
-                            goHomePage(target)
-                            return true
-                        }
+                    super.dispatchTouchEvent(cancel); cancel.recycle()
+                }
+                if (pageDragActive) {
+                    val target = Logic.swipeHomePage(homePage,
+                        homePageCount(), dx < 0f)
+                    // Di ujung screen geseran terasa berat (karet),
+                    // bukan bergerak penuh lalu berhenti mendadak.
+                    val shownDx = if (target == homePage) dx * 0.35f else dx
+                    val widthDp = resources.displayMetrics.widthPixels / density
+                    currentContentView?.let {
+                        applyScreenTransform(it, screenAnimation().id,
+                            Logic.screenDragProgress(shownDx, widthDp))
                     }
+                    return true
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val duration = android.os.SystemClock.uptimeMillis() - gestureStartAt
                 val wasConsumed = gestureConsumed
                 val pointers = gesturePointers
+                val wasDragging = pageDragActive
+                val dx = (ev.x - gestureStartX) / density
                 gestureConsumed = false; gesturePointers = 0
+                pageDragActive = false
+                if (wasDragging) {
+                    val target = Logic.swipeHomePage(homePage,
+                        homePageCount(), dx < 0f)
+                    val settle = ev.actionMasked == MotionEvent.ACTION_UP &&
+                        target != homePage &&
+                        Logic.screenShouldSettle(dx, gestureVelocityDp)
+                    if (settle) {
+                        val widthDp = resources.displayMetrics.widthPixels / density
+                        animateHomePage(target, if (dx < 0f) -1f else 1f,
+                            kotlin.math.abs(
+                                Logic.screenDragProgress(dx, widthDp)))
+                    } else animateHomePageBack(
+                        if (target == homePage) dx * 0.35f else dx)
+                    return true
+                }
                 if (wasConsumed) return true
                 if (ev.actionMasked == MotionEvent.ACTION_UP &&
                     Logic.classifyGesture(0f, 0f, 0f, pointers, duration) ==
@@ -5025,7 +5298,7 @@ class MainActivity : Activity() {
             val text = runCatching {
                 val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 8000; conn.readTimeout = 8000
-                conn.setRequestProperty("User-Agent", "NestHome/0.8.3")
+                conn.setRequestProperty("User-Agent", "NestHome/0.8.4")
                 conn.setRequestProperty("Accept", "application/json")
                 if (conn.responseCode !in 200..299) null
                 else conn.inputStream.bufferedReader(Charsets.UTF_8)
@@ -6618,8 +6891,9 @@ class MainActivity : Activity() {
                         ", kontras, ukuran huruf, pembaca layar."),
                 Triple("gerakan", R.drawable.ic_motion to settingColor("#D97706"),
                     "Gerakan dan animasi" to "Avatar dan karakter anak " +
-                        if (prefs.getBoolean("animasi", true)) "bergerak."
-                        else "diam."),
+                        (if (prefs.getBoolean("animasi", true)) "bergerak. "
+                         else "diam. ") +
+                        "Animasi ganti screen: ${screenAnimation().name}."),
                 Triple("ikon", R.drawable.ic_grid to settingColor("#2563A8"),
                     "Ikon aplikasi" to "Paket, bentuk, dan ukuran ikon aplikasi.")
             ).forEach { (subId, iconColor, titleDesc) ->
@@ -6986,6 +7260,105 @@ class MainActivity : Activity() {
                 "pelan di mode edit. Matikan berarti semuanya diam.",
                 "animasi", true, group, R.drawable.ic_motion,
                 settingColor("#D97706")))
+            // v0.8.4: 12 animasi ganti screen, tersimpan per profil,
+            // dipilih langsung terlihat pratinjaunya di bawah ini.
+            p.addView(sectionHeader(R.drawable.ic_motion,
+                settingColor("#5B54C7"), "Animasi ganti screen",
+                if (Logic.isParentHomeProfile(prof.id))
+                    "Profil ${prof.name} hanya 1 screen scroll ke bawah, " +
+                    "jadi pilihan ini tidak mengubah Berandanya. Pilihan " +
+                    "tetap tersimpan untuk profil ini."
+                else "Geser samping di Beranda mengikuti jari, lalu " +
+                    "selesai dengan animasi ini. Pilihan tersimpan " +
+                    "untuk profil ${prof.name}; ketuk pilihan untuk " +
+                    "melihat pratinjaunya langsung."))
+            val animIcons = mapOf(
+                "geser" to R.drawable.ic_touch,
+                "memudar" to R.drawable.ic_eye,
+                "zoom-masuk" to R.drawable.ic_search,
+                "zoom-keluar" to R.drawable.ic_resize,
+                "kubus" to R.drawable.ic_grid,
+                "lipat" to R.drawable.ic_book,
+                "melambung" to R.drawable.ic_sparkle,
+                "skala" to R.drawable.ic_resize,
+                "parallax" to R.drawable.ic_palette,
+                "miring" to R.drawable.ic_motion,
+                "gelombang" to R.drawable.ic_sun,
+                "tanpa" to R.drawable.ic_ban)
+            Logic.screenAnimations.chunked(3).forEach { chunk ->
+                val cells = chunk.map { anim ->
+                    settingChoice(anim.name,
+                        animIcons[anim.id] ?: R.drawable.ic_motion,
+                        settingColor("#5B54C7"),
+                        screenAnimation().id == anim.id) {
+                        prefs.edit().putString(
+                            "screen_anim_${prof.id}", anim.id).apply()
+                        pendingScreenAnimPreview = true
+                        showSettingsGroup(group)
+                    }
+                }.toMutableList<View>()
+                while (cells.size < 3) cells.add(View(this))
+                p.addView(gridRow(cells).apply { setPadding(0, dp(8), 0, 0) })
+            }
+            val chosenAnim = screenAnimation()
+            p.addView(text("${chosenAnim.name}: ${chosenAnim.desc}",
+                14f, muted).apply {
+                setPadding(dp(4), dp(10), dp(4), 0)
+                setLineSpacing(0f, 1.25f)
+            })
+            // Pratinjau langsung: dua screen mini berpindah memakai
+            // transform yang sama persis dengan Beranda asli.
+            val previewBox = FrameLayout(this).apply {
+                background = rounded(card, 20)
+                layoutParams = lp(-1, dp(158)).apply { topMargin = dp(10) }
+                contentDescription = "Pratinjau animasi ${chosenAnim.name}"
+            }
+            fun previewPanel(label: String, fill: Int, textColor: Int) =
+                col(iconBadge(R.drawable.ic_home,
+                        if (fill == teal) Color.WHITE else teal, 46),
+                    text(label, 19f, textColor, true).apply {
+                        setPadding(0, dp(8), 0, 0)
+                    },
+                    text(chosenAnim.name, 13f, textColor).apply {
+                        setPadding(0, dp(3), 0, 0)
+                    }).apply {
+                    gravity = Gravity.CENTER
+                    background = rounded(fill, 18)
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                }
+            val previewOld = previewPanel("Screen 1", tealSoft, ink)
+            val previewNew = previewPanel("Screen 2", teal, Color.WHITE)
+            previewNew.alpha = 0f
+            previewBox.addView(previewOld, FrameLayout.LayoutParams(-1, -1)
+                .apply { setMargins(dp(12), dp(12), dp(12), dp(12)) })
+            previewBox.addView(previewNew, FrameLayout.LayoutParams(-1, -1)
+                .apply { setMargins(dp(12), dp(12), dp(12), dp(12)) })
+            p.addView(previewBox)
+            if (pendingScreenAnimPreview) {
+                pendingScreenAnimPreview = false
+                previewBox.post {
+                    // Pratinjau langsung terlihat, bukan di bawah lipatan.
+                    currentScrollView?.smoothScrollTo(0,
+                        (previewBox.top - dp(16)).coerceAtLeast(0))
+                    if (chosenAnim.id == "tanpa" ||
+                        !prefs.getBoolean("animasi", true)) {
+                        previewOld.alpha = 0f; previewNew.alpha = 1f
+                    } else ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = 620
+                        interpolator = if (chosenAnim.id == "melambung")
+                            OvershootInterpolator(0.9f)
+                        else DecelerateInterpolator(1.6f)
+                        addUpdateListener {
+                            val progress = it.animatedValue as Float
+                            applyScreenTransform(previewOld, chosenAnim.id,
+                                -progress)
+                            applyScreenTransform(previewNew, chosenAnim.id,
+                                1f - progress)
+                        }
+                        start()
+                    }
+                }
+            }
             p.addView(settingAction("Avatar Beranda",
                 "50 gambar diri dipilih di halaman Avatar sendiri.",
                 R.drawable.ic_smile, settingColor("#C2487A")) {
@@ -8440,7 +8813,7 @@ class MainActivity : Activity() {
                 layoutParams = lp(-1, -2).apply { topMargin = dp(10) }
                 addView(row(iconBadge(R.drawable.ic_home, teal, 48),
                     col(text("NestHome", 18f, ink, true),
-                        text("Versi 0.8.3 — A home screen that feels like home", 14f, muted).apply { setPadding(0, dp(2), 0, 0) },
+                        text("Versi 0.8.4 — A home screen that feels like home", 14f, muted).apply { setPadding(0, dp(2), 0, 0) },
                         text("Dibuat untuk keluarga yang menyiapkan HP orang tua.",
                             14f, muted).apply {
                             setPadding(0, dp(3), 0, 0); setLineSpacing(0f, 1.2f)

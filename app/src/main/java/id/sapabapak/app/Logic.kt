@@ -688,7 +688,7 @@ object Logic {
         SettingsGroup("avatar","Avatar","50 gambar diri laki-laki, perempuan, anak, lansia, pekerjaan","avatar gambar diri laki perempuan anak remaja lansia pekerjaan foto profil"),
         SettingsGroup("ilustrasi","Ilustrasi Beranda","50 gambar di kanan jam: masjid, alam, keluarga, hewan, bunga","ilustrasi gambar kepala beranda jam masjid rumah sawah gunung pantai kota anak keluarga hewan bunga tanpa ilustrasi"),
         SettingsGroup("nama","Nama sapaan","Nama yang disapa di Beranda","nama sapaan pak bapak mbah bu ibu panggilan"),
-        SettingsGroup("tampilan","Tampilan","Gaya, wallpaper, ikon, tema dan huruf, gerakan","tampilan gaya ui style bento grid daftar majalah neon anak animasi gerakan wallpaper latar gambar gelap terang tema kontras huruf besar talkback resize ukuran widget ikon paket bentuk bulat squircle kotak ukuran ikon adaptif gestur geser cubit halaman screen satu tangan jumlah screen geser samping"),
+        SettingsGroup("tampilan","Tampilan","Gaya, wallpaper, ikon, tema dan huruf, gerakan","tampilan gaya ui style bento grid daftar majalah neon anak animasi gerakan wallpaper latar gambar gelap terang tema kontras huruf besar talkback resize ukuran widget ikon paket bentuk bulat squircle kotak ukuran ikon adaptif gestur geser cubit halaman screen satu tangan jumlah screen geser samping animasi pindah screen transisi kubus lipat parallax gelombang zoom"),
         SettingsGroup("aplikasi","Aplikasi dan folder","Folder, auto close recent, sembunyikan aplikasi, aplikasi ganda, layar utama","folder aplikasi tambah urutan drag launcher layar utama samsung internet terakhir dipakai recent auto close tutup otomatis jeda manual pengecualian sembunyi hide ganda kerja clone halaman screen beranda dock bawah gestur geser cubit suara"),
         SettingsGroup("keluarga","Keluarga dan kontak","Kontak, ulang tahun, tanggal penting, SOS","kontak keluarga telepon pesan whatsapp sos darurat nomor ulang tahun tanggal penting pengingat obat kesehatan acara kalender jadwal sekolah anak"),
         SettingsGroup("widget","Widget Beranda","Pilih, urutkan, dan atur ukuran widget","widget beranda resize ukuran setengah penuh pendek sedang tinggi seret drag sholat taspen kata kalender catatan pengingat terakhir senter kalkulator timer musik peta cerita anak cuaca bmkg obat acara sekolah"),
@@ -985,6 +985,54 @@ object Logic {
     /** Geser kiri = screen berikutnya, geser kanan = sebelumnya. Mentok berhenti. */
     fun swipeHomePage(page: Int, count: Int, swipeLeft: Boolean): Int =
         clampHomePage(page + if (swipeLeft) 1 else -1, count)
+    /**
+     * Animasi ganti screen Beranda (v0.8.4). Pilihan tersimpan per
+     * profil; profil orang tua 1 screen tidak terpengaruh. Semua
+     * animasi mengikuti jari saat digeser, lalu selesai halus.
+     */
+    data class ScreenAnimation(val id: String, val name: String,
+                               val desc: String)
+    val screenAnimations = listOf(
+        ScreenAnimation("geser", "Geser halus",
+            "Screen mengikuti jari seperti launcher umum."),
+        ScreenAnimation("memudar", "Memudar",
+            "Screen lama memudar, screen baru muncul lembut."),
+        ScreenAnimation("zoom-masuk", "Zoom masuk",
+            "Screen baru membesar mendekat ke mata."),
+        ScreenAnimation("zoom-keluar", "Zoom keluar",
+            "Screen lama membesar lalu berganti."),
+        ScreenAnimation("kubus", "Putar kubus",
+            "Dua screen berputar seperti sisi kubus."),
+        ScreenAnimation("lipat", "Lipat halaman",
+            "Screen terlipat seperti membalik halaman buku."),
+        ScreenAnimation("melambung", "Melambung",
+            "Screen berpindah dengan pantulan halus."),
+        ScreenAnimation("skala", "Skala kartu",
+            "Screen mengecil seperti kartu lalu berganti."),
+        ScreenAnimation("parallax", "Parallax dalam",
+            "Screen bergerak berlapis, terasa lebih dalam."),
+        ScreenAnimation("miring", "Putar miring",
+            "Screen miring mengikuti arah geseran."),
+        ScreenAnimation("gelombang", "Gelombang",
+            "Screen bergerak naik turun seperti gelombang."),
+        ScreenAnimation("tanpa", "Tanpa animasi",
+            "Screen langsung berganti, paling ringan."))
+    fun screenAnimation(saved: String?): ScreenAnimation =
+        screenAnimations.firstOrNull { it.id == saved }
+            ?: screenAnimations.first()
+    /** Kemajuan geseran jari: -1..1, tanda mengikuti arah jari. */
+    fun screenDragProgress(dxDp: Float, widthDp: Float): Float =
+        if (widthDp <= 0f) 0f else (dxDp / widthDp).coerceIn(-1f, 1f)
+    /**
+     * Lepaskan jari: pindah screen bila geseran cukup jauh, atau
+     * lemparan cepat walau jaraknya lebih pendek. Geseran kecil
+     * kembali ke screen semula dengan halus.
+     */
+    fun screenShouldSettle(dxDp: Float, velocityDpPerSecond: Float): Boolean =
+        kotlin.math.abs(dxDp) >= 64f ||
+            (kotlin.math.abs(dxDp) >= 24f &&
+                kotlin.math.abs(velocityDpPerSecond) >= 550f &&
+                (dxDp > 0f) == (velocityDpPerSecond > 0f))
     /** Penempatan eksplisit keluarga selalu dihormati, dijepit ke screen ada. */
     fun blockHomePage(saved: Int, count: Int): Int = clampHomePage(saved, count)
     /**

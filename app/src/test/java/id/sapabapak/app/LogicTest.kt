@@ -300,6 +300,22 @@ fun main() {
     check(Logic.defaultHomeScreen("app_Kamera", 3, "anakceria") == 1)
     check(Logic.defaultHomeScreen("semua", 3, "anakceria") == 1)
     check(Logic.blockHomePage(9, 3) == 2)
+    // v0.8.4: minimal 10 animasi ganti screen, mengikuti jari.
+    check(Logic.screenAnimations.size >= 10)
+    check(Logic.screenAnimations.map { it.id }.distinct().size ==
+        Logic.screenAnimations.size)
+    check(Logic.screenAnimation("kubus").name == "Putar kubus")
+    check(Logic.screenAnimation("tidak-ada").id == "geser")
+    check(Logic.screenAnimation(null).id == "geser")
+    check(Logic.screenDragProgress(180f, 360f) == 0.5f)
+    check(Logic.screenDragProgress(-720f, 360f) == -1f)
+    check(Logic.screenDragProgress(10f, 0f) == 0f)
+    check(Logic.screenShouldSettle(-70f, 0f))
+    check(Logic.screenShouldSettle(-30f, -700f))
+    check(!Logic.screenShouldSettle(-30f, 700f))
+    check(!Logic.screenShouldSettle(-20f, -900f))
+    check(Logic.searchSettingsGroups("animasi pindah screen")
+        .map { it.id } == listOf("tampilan"))
     check(Logic.blockHomePage(2, 1) == 0)
     check(Logic.adaptiveIconIndex("com.whatsapp", false, 6) in 0..5)
     check(Logic.voiceBestMatch("buka WhatsApp",
