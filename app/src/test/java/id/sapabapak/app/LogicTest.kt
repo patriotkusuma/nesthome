@@ -1,4 +1,6 @@
 package id.sapabapak.app
+
+import id.sapabapak.app.logic.*
 import java.util.Calendar
 fun main() {
     check(Logic.greeting(7) == "Selamat pagi")

@@ -733,3 +733,62 @@ hilang seketika saat ambang geser tercapai, tanpa mengikuti jari.
 - [x] Profil orang tua Pensiunan PNS dan Lansia Umum tetap 1 screen
       scroll ke bawah dan tidak terpengaruh. Saklar Gerakan avatar dan
       karakter anak yang dimatikan juga mematikan animasi ganti screen.
+
+## v0.8.5 — transisi smooth, label utuh, widget tidak kacau
+
+Dari video pengguna (2026-12-30): transisi kurang smooth, tulisan
+WhatsApp/Gmail/Zoom tidak pas dan terpotong, widget kacau, kartu kosong
+besar di screen 3, dock dan Pengaturan bertumpuk rasa. Akar masalahnya
+grid multi screen merentangkan baris proporsional mengisi layar: folder
+dan widget jadi kosong besar, baris aplikasi menyusut sampai label
+terpotong, ikon tombol depan tidak di tengah. Lapisan screen lama saat
+transisi transparan sehingga screen baru terlihat menembus dan teks
+bertumpuk.
+
+- [x] Kartu tidak lagi direntangkan: tinggi alami dipertahankan, sisa
+      ruang menjadi jarak antar baris yang rata. Bila isi melebihi
+      ruang, baris menyusut proporsional tetapi tidak di bawah 84%
+      tinggi alaminya supaya ikon dan label utuh.
+- [x] Tombol depan multi screen ringkas (ikon 46dp, bantalan lebih
+      kecil), ikon dan label tepat di tengah, label satu baris utuh.
+      Sel folder ikonnya di tengah, sama tinggi dalam baris.
+- [x] Transisi buram penuh: latar, wallpaper, dan lapisan penenang
+      digambar ke lapisan screen lama sebelum isi, jadi teks lama dan
+      baru tidak bertumpuk. Geser halus, melambung, gelombang, dan
+      miring tidak lagi memudar. Lapisan perangkat keras selama
+      transisi dan kurva gerak lebih halus supaya tidak patah.
+- [x] Profil orang tua tetap 1 screen scroll ke bawah; Anak Ceria
+      animasi per screen tetap.
+
+## v0.8.6 — bangun ulang bersih sesudah problem parsing the package
+
+Pengguna melaporkan "problem parsing the package" saat memasang
+v0.8.5 di POCO M3 (2026-12-31). Pemeriksaan berkas v0.8.5 di server:
+APK utuh, zip tidak rusak, zipalign lolos, manifest terbaca aapt2,
+minSdk 26 target 34, tanda tangan v2/v3 valid sertifikat sama.
+Penyebab paling mungkin berkas di HP tidak terunduh utuh/rusak saat
+unduh, bukan isi APK-nya.
+
+- [x] Bangun ulang bersih dari nol sebagai v0.8.6 versionCode 27,
+      kunci rilis sama, pasang menimpa data dan PIN tetap.
+- [x] Verifikasi aapt2, apksigner, zipalign, dan unzip sebelum kirim.
+
+## v0.8.7 — rapikan repo, pecah MainActivity 9.313 baris
+
+Pengguna menilai repo sangat ngawur karena MainActivity 9.313 baris
+(2026-12-31). Perilaku aplikasi tidak diubah; ini murni penataan kode.
+
+- [x] MainActivity dipecah per tanggung jawab menjadi 50 berkas Kotlin:
+      home (Beranda, screen, animasi, grid), widgets, folder, apps,
+      settings + settings/groups (Pengaturan), profile (profil, avatar),
+      theme (gaya, wallpaper), kids (mode anak), search (pencarian),
+      browser (peramban), security (keamanan), notifications
+      (notifikasi), backup (cadangan), i18n (bahasa), phone, ui, logic.
+- [x] showSettingsGroup (~2.000 baris) dipecah per kelompok pengaturan;
+      showHome (~1.150 baris) dipecah jadi kepala, kartu, widget, grid.
+- [x] Fungsi logika murni Logic.kt dipecah ke logic/ per bidang;
+      katalog data tetap di Logic.kt. Uji logika tetap lolos.
+- [x] Berkas terbesar sekarang MainActivity 771 baris; tidak ada lagi
+      berkas ribuan baris. README memuat peta struktur repo.
+- [x] Build release v0.8.7 versionCode 28, kunci rilis sama, pasang
+      menimpa data dan PIN tetap.

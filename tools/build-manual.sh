@@ -14,6 +14,7 @@ rm -rf "$WORK"; mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex" dist
 echo "== Uji logika =="
 "$KOTLINC_HOME/bin/kotlinc" -J-Xmx512m \
   app/src/main/java/id/sapabapak/app/Logic.kt \
+  app/src/main/java/id/sapabapak/app/logic/*.kt \
   app/src/test/java/id/sapabapak/app/LogicTest.kt \
   -d "$WORK/test-classes"
 java -cp "$WORK/test-classes:$KOTLINC_HOME/lib/kotlin-stdlib.jar" id.sapabapak.app.LogicTestKt
@@ -27,14 +28,12 @@ sed 's|<manifest |<manifest package="id.sapabapak.app" |' \
   -I "$ANDROID_JAR" \
   --java "$WORK/gen" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 25 --version-name 0.8.4 \
+  --version-code 28 --version-name 0.8.7 \
   "$WORK/compiled-res.zip"
 
 echo "== Kotlin =="
 "$KOTLINC_HOME/bin/kotlinc" -J-Xmx768m \
-  app/src/main/java/id/sapabapak/app/Logic.kt \
-  app/src/main/java/id/sapabapak/app/MainActivity.kt \
-  app/src/main/java/id/sapabapak/app/Services.kt \
+  $(find app/src/main/java -name '*.kt' | sort) \
   "$WORK/gen/id/sapabapak/app/R.java" \
   -cp "$ANDROID_JAR" -d "$WORK/classes"
 
@@ -53,8 +52,8 @@ CRED="$HOME/.toolchains/sapabapak-release-credentials.txt"
 source "$CRED"
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias sapabapak \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
-  --out dist/NestHome-v0.8.4-release.apk "$WORK/aligned.apk"
-"$BT/apksigner" verify --print-certs dist/NestHome-v0.8.4-release.apk | sed -n "1,3p"
-"$BT/aapt2" dump badging dist/NestHome-v0.8.4-release.apk | sed -n "1,5p"
-ls -l dist/NestHome-v0.8.4-release.apk
-sha256sum dist/NestHome-v0.8.4-release.apk
+  --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out dist/NestHome-v0.8.7-release.apk "$WORK/aligned.apk"
+"$BT/apksigner" verify --print-certs dist/NestHome-v0.8.7-release.apk | sed -n "1,3p"
+"$BT/aapt2" dump badging dist/NestHome-v0.8.7-release.apk | sed -n "1,5p"
+ls -l dist/NestHome-v0.8.7-release.apk
+sha256sum dist/NestHome-v0.8.7-release.apk

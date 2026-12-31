@@ -87,6 +87,41 @@ blocking, drag-and-drop everywhere, and five languages (Indonesian,
 English, Japanese, Spanish, Arabic). Data stays on the phone; sensitive
 permissions are off by default and explained in plain language.
 
+## Struktur repo / Repository structure
+
+Kode Kotlin di `app/src/main/java/id/sapabapak/app/`, satu berkas per
+tanggung jawab. `MainActivity.kt` hanya memegang keadaan layar, siklus
+hidup, navigasi, dan gestur; isi fitur adalah extension function
+`MainActivity` di paket masing-masing.
+
+```text
+app/src/main/java/id/sapabapak/app/
+  MainActivity.kt      keadaan layar, siklus hidup, navigasi, gestur
+  Logic.kt             katalog data murni (profil, gaya, widget, bahasa)
+  Services.kt          layanan latar (notifikasi, VPN ad block, pengingat)
+  home/                Beranda, screen, animasi ganti screen, grid drag-drop
+  widgets/             widget Beranda, cuaca BMKG, foto & pesan suara
+  folder/              folder Beranda dan tambah aplikasi
+  apps/                Semua aplikasi, terakhir dipakai, membuka aplikasi
+  settings/            Pengaturan berkelompok; groups/ isi tiap kelompok
+  profile/             profil aktif, nama sapaan, avatar
+  theme/               gaya tampilan, warna tema, wallpaper
+  kids/                mode anak terkunci dan animasi karakter anak
+  search/              pencarian satu tempat dan pencarian suara
+  browser/             peramban Internet bawaan
+  security/            PIN keluarga, kunci aplikasi, layar kunci sederhana
+  notifications/       angka notifikasi dan panel geser bawah
+  backup/              cadangan pengaturan keluarga
+  phone/               telepon, pesan, kontak, SOS
+  i18n/                bahasa antarmuka (5 bahasa)
+  ui/                  komponen UI, dialog desain sendiri, panduan pertama
+  logic/               logika murni teruji: waktu, Beranda, keamanan,
+                       pencarian, keluarga (uji di app/src/test)
+landing/               landing page GitHub Pages (Signature, parallax)
+docs/                  catatan rilis per versi
+tools/build-manual.sh  build release (kotlinc + aapt2 + d8 + apksigner)
+```
+
 ## Membangun / Building
 
 `tools/build-manual.sh` (kotlinc + aapt2 + d8 + apksigner). Kunci rilis
